@@ -65,6 +65,17 @@ final class WP_Carousel_Admin {
 				</td>
 			</tr>
 			<tr>
+				<th scope="row"><label for="wp-carousel-appearance"><?php esc_html_e( 'Appearance', 'wp-carousel' ); ?></label></th>
+				<td>
+					<select id="wp-carousel-appearance" name="wp_carousel[appearance]" aria-describedby="wp-carousel-appearance-help">
+						<?php foreach ( WP_Carousel::appearance_options() as $value => $label ) : ?>
+							<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $settings['appearance'], $value ); ?>><?php echo esc_html( $label ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<p class="description" id="wp-carousel-appearance-help"><?php esc_html_e( 'Choose the default style, the KCL gold View All button, or the SBBDL blue heading banner.', 'wp-carousel' ); ?></p>
+				</td>
+			</tr>
+			<tr>
 				<th scope="row"><label for="wp-carousel-navigation"><?php esc_html_e( 'Navigation', 'wp-carousel' ); ?></label></th>
 				<td>
 					<select id="wp-carousel-navigation" name="wp_carousel[navigation]" aria-describedby="wp-carousel-navigation-help">
@@ -115,6 +126,7 @@ final class WP_Carousel_Admin {
 			'source'      => WP_Carousel_Lists::normalize_url( is_string( $input['source'] ?? null ) ? $input['source'] : '' ),
 			'heading'     => sanitize_text_field( $input['heading'] ?? '' ),
 			'visible'     => WP_Carousel::visible_count( $input['visible'] ?? '' ),
+			'appearance'  => WP_Carousel::appearance( $input['appearance'] ?? '' ),
 			'navigation'  => WP_Carousel::navigation( $input['navigation'] ?? '' ),
 			'show_titles' => '1' === ( $input['show_titles'] ?? '' ),
 			'view_all'    => '1' === ( $input['view_all'] ?? '' ),

@@ -1,8 +1,8 @@
 # Move SBBDL and KCL to WP Carousel
 
-Activate WP Carousel and check the existing pages. It recognizes the SBBDL theme's `[booklist]`, `[kidslist]` and `[catlist]` callbacks and the KCL theme's `[carousel]` callback. These embeds keep working during the transition. Each one becomes editable in the **Carousels** dashboard once you create a record and replace its old shortcode with the new one.
+Activate WP Carousel and check the existing pages. It recognizes the SBBDL theme's `[booklist]`, `[kidslist]` and `[catlist]` callbacks and the KCL theme's `[carousel]` callback. These embeds use their matching appearance presets during the transition. Each one becomes editable in the **Carousels** dashboard once you create a record and replace its old shortcode with the new one.
 
-Create the records on each site. Set **Heading** to the text visitors should see and **Covers per view** to the old `display_count`. Copy the generated shortcode and replace the original in the page or builder element. Keep **View all** enabled to retain the catalog browse link.
+Create the records on each site. Set **Appearance** to **KCL** or **SBBDL** to match the site, **Heading** to the text visitors should see, and **Covers per view** to the old `display_count`. For the familiar pager, choose **Previous/Next below covers** under **Navigation**. Copy the generated shortcode and replace the original in the page or builder element. Keep **View all** enabled to retain the catalog browse link.
 
 | Site and placement | Lists URL | Covers per view |
 | --- | --- | --- |

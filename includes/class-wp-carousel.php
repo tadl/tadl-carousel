@@ -71,11 +71,24 @@ final class WP_Carousel {
 				'source'      => '',
 				'heading'     => '',
 				'visible'     => 5,
+				'appearance'  => 'default',
 				'navigation'  => 'bottom',
 				'show_titles' => false,
 				'view_all'    => true,
 			)
 		);
+	}
+
+	public static function appearance_options(): array {
+		return array(
+			'default' => __( 'Default', 'wp-carousel' ),
+			'kcl'     => __( 'KCL', 'wp-carousel' ),
+			'sbbdl'   => __( 'SBBDL', 'wp-carousel' ),
+		);
+	}
+
+	public static function appearance( $value ): string {
+		return is_string( $value ) && isset( self::appearance_options()[ $value ] ) ? $value : 'default';
 	}
 
 	public static function navigation_options(): array {
@@ -136,6 +149,7 @@ final class WP_Carousel {
 				'source'      => WP_Carousel_Lists::from_key( (string) $attributes['list_key'], $shuffle ),
 				'heading'     => sanitize_text_field( $heading ),
 				'visible'     => self::visible_count( $attributes['display_count'], $visible ),
+				'appearance'  => 'carousel' === $tag ? 'kcl' : 'sbbdl',
 				'navigation'  => 'bottom',
 				'show_titles' => false,
 				'view_all'    => 'catlist' !== $tag,
@@ -170,14 +184,18 @@ final class WP_Carousel {
 
 		$id           = wp_unique_id( 'wp-carousel-' );
 		$visible      = self::visible_count( $settings['visible'] );
+		$appearance   = self::appearance( $settings['appearance'] );
 		$navigation   = self::navigation( $settings['navigation'] );
+		$themed       = 'default' !== $appearance;
+		$text_buttons = $themed && in_array( $navigation, array( 'bottom', 'both' ), true );
 		$region_label = '' !== $heading ? $heading : $feed['name'];
 		if ( '' === $region_label ) {
 			$region_label = __( 'Books', 'wp-carousel' );
 		}
 		ob_start();
 		?>
-		<section class="wp-carousel" style="--wp-carousel-visible:<?php echo esc_attr( (string) $visible ); ?>" data-navigation="<?php echo esc_attr( $navigation ); ?>"
+		<section class="wp-carousel" style="--wp-carousel-visible:<?php echo esc_attr( (string) $visible ); ?>"
+			data-navigation="<?php echo esc_attr( $navigation ); ?>" data-appearance="<?php echo esc_attr( $appearance ); ?>"
 			<?php if ( '' !== $heading ) : ?>
 				aria-labelledby="<?php echo esc_attr( $id . '-title' ); ?>"
 			<?php else : ?>
@@ -189,7 +207,13 @@ final class WP_Carousel {
 						<h2 class="wp-carousel__title" id="<?php echo esc_attr( $id . '-title' ); ?>"><?php echo esc_html( $heading ); ?></h2>
 					<?php endif; ?>
 					<?php if ( '' !== $browse ) : ?>
-						<a class="wp-carousel__view-all" href="<?php echo esc_url( $browse ); ?>"><?php esc_html_e( 'View all', 'wp-carousel' ); ?></a>
+						<a class="wp-carousel__view-all" href="<?php echo esc_url( $browse ); ?>">
+							<?php if ( $themed ) : ?>
+								<?php esc_html_e( 'View All', 'wp-carousel' ); ?> <span aria-hidden="true">»</span>
+							<?php else : ?>
+								<?php esc_html_e( 'View all', 'wp-carousel' ); ?>
+							<?php endif; ?>
+						</a>
 					<?php endif; ?>
 				</div>
 			<?php endif; ?>
@@ -202,8 +226,16 @@ final class WP_Carousel {
 							<?php endforeach; ?>
 						</ul>
 					</div>
-					<button class="wp-carousel__prev" type="button" hidden aria-controls="<?php echo esc_attr( $id ); ?>" aria-label="<?php esc_attr_e( 'Previous books', 'wp-carousel' ); ?>"></button>
-					<button class="wp-carousel__next" type="button" hidden aria-controls="<?php echo esc_attr( $id ); ?>" aria-label="<?php esc_attr_e( 'Next books', 'wp-carousel' ); ?>"></button>
+					<button class="wp-carousel__prev" type="button" hidden aria-controls="<?php echo esc_attr( $id ); ?>" aria-label="<?php esc_attr_e( 'Previous books', 'wp-carousel' ); ?>">
+						<?php if ( $text_buttons ) : ?>
+							<span class="wp-carousel__control-label" aria-hidden="true"><?php esc_html_e( 'prev', 'wp-carousel' ); ?></span>
+						<?php endif; ?>
+					</button>
+					<button class="wp-carousel__next" type="button" hidden aria-controls="<?php echo esc_attr( $id ); ?>" aria-label="<?php esc_attr_e( 'Next books', 'wp-carousel' ); ?>">
+						<?php if ( $text_buttons ) : ?>
+							<span class="wp-carousel__control-label" aria-hidden="true"><?php esc_html_e( 'next', 'wp-carousel' ); ?></span>
+						<?php endif; ?>
+					</button>
 					<?php if ( in_array( $navigation, array( 'dots', 'both' ), true ) ) : ?>
 						<?php /* translators: %d: page number. */ ?>
 						<div class="wp-carousel__dots" role="group" aria-label="<?php esc_attr_e( 'Carousel pages', 'wp-carousel' ); ?>" data-page-label="<?php esc_attr_e( 'Go to page %d', 'wp-carousel' ); ?>" hidden></div>

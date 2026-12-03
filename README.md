@@ -7,6 +7,20 @@ Publish reusable book-cover carousels from [TADL Lists](https://lists.tadl.org/)
 - [SBBDL and KCL migration guide](https://github.com/tadl/wp-carousel/blob/main/MIGRATION.md)
 - [Release downloads](https://wordpress.tools.tadl.org/plugins/wp-carousel)
 
+## Style a library preset
+
+In the site's custom CSS, scope overrides to the preset. For example, this changes the SBBDL banner and cover frame.
+
+```css
+.wp-carousel[data-appearance="sbbdl"] {
+  --wp-carousel-header-background: #004b90;
+  --wp-carousel-header-color: #fff;
+  --wp-carousel-cover-frame: #f5f4f0;
+}
+```
+
+The two library presets accept `--wp-carousel-header-background` and `--wp-carousel-header-color` for the heading row, `--wp-carousel-action-background` and `--wp-carousel-action-color` for the View All link, `--wp-carousel-cover-frame` for the cover surround, and `--wp-carousel-pager-background` and `--wp-carousel-pager-color` for the Previous/Next text buttons.
+
 ## Development
 
 Requires WordPress 6.4 and PHP 7.4 or newer. The catalog uses `tadl-wordpress.json` to build the ZIP. Install that ZIP into a local WordPress fixture for verification.
