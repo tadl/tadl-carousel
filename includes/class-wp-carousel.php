@@ -40,7 +40,8 @@ final class WP_Carousel {
 		);
 
 		wp_register_style( 'wp-carousel', plugins_url( 'assets/carousel.css', WP_CAROUSEL_FILE ), array(), WP_CAROUSEL_VERSION );
-		wp_register_script( 'wp-carousel', plugins_url( 'assets/carousel.js', WP_CAROUSEL_FILE ), array(), WP_CAROUSEL_VERSION, true );
+		wp_register_script( 'wp-carousel-swiper', plugins_url( 'assets/swiper.js', WP_CAROUSEL_FILE ), array(), WP_CAROUSEL_VERSION, true );
+		wp_register_script( 'wp-carousel', plugins_url( 'assets/carousel.js', WP_CAROUSEL_FILE ), array( 'wp-carousel-swiper' ), WP_CAROUSEL_VERSION, true );
 		add_shortcode( 'wp_carousel', array( self::class, 'shortcode' ) );
 	}
 

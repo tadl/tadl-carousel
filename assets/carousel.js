@@ -2,411 +2,282 @@
 	'use strict';
 
 	const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+	const transitionSpeed = 250;
 	const edgeTolerance = 1;
-	const dragThreshold = 6;
-	const settleDuration = 220;
-	const minimumSettleDuration = 125;
-	const velocityWindow = 96;
-	const releaseHoldLimit = 48;
-
-	function enableSwipe(viewport, startSwipe, swipePages, settleSwipe) {
-		const supportsTouchSwipe = window.CSS && window.CSS.supports('touch-action', 'pan-y pinch-zoom');
-		let drag;
-		let suppressClick = false;
-
-		function endDrag(horizontal, speed = 0) {
-			const finished = drag;
-			drag = undefined;
-			finished.listeners.abort();
-			if (!finished.started) {
-				return;
-			}
-
-			if (viewport.hasPointerCapture(finished.pointerId)) {
-				viewport.releasePointerCapture(finished.pointerId);
-			}
-			suppressClick = true;
-			const pages = swipePages(finished.start.anchor);
-			if (Math.abs(horizontal) < dragThreshold) {
-				settleSwipe(pages.current);
-			} else {
-				settleSwipe(horizontal * pages.direction < 0 ? pages.next : pages.previous, speed);
-			}
-			viewport.classList.remove('wp-carousel__viewport--dragging');
-		}
-
-		function releaseSpeed(event, horizontal) {
-			const last = drag.samples[drag.samples.length - 1];
-			if (event.timeStamp - last.time > releaseHoldLimit) {
-				return 0;
-			}
-			const first = drag.samples.find(sample => event.timeStamp - sample.time <= velocityWindow);
-			const elapsed = event.timeStamp - first.time;
-			const distance = event.clientX - first.x;
-			if (elapsed <= 0 || Math.abs(distance) < dragThreshold * 2 || Math.sign(distance) !== Math.sign(horizontal)) {
-				return 0;
-			}
-			return Math.abs(distance) / elapsed;
-		}
-
-		function finishDrag(event) {
-			if (!drag || (event.pointerId !== undefined && event.pointerId !== drag.pointerId)) {
-				return;
-			}
-			if (event.type !== 'pointerup') {
-				endDrag(0);
-				return;
-			}
-			const horizontal = event.clientX - drag.x;
-			const vertical = event.clientY - drag.y;
-			if (!drag.started && Math.max(Math.abs(horizontal), Math.abs(vertical)) >= dragThreshold) {
-				suppressClick = true;
-			}
-			const committed = Math.abs(horizontal) >= dragThreshold ? horizontal : drag.horizontal;
-			endDrag(committed, drag.started ? releaseSpeed(event, committed) : 0);
-		}
-
-		function cancelOnExtraTouch(event) {
-			if (drag && event.pointerType === 'touch' && event.pointerId !== drag.pointerId) {
-				endDrag(0);
-			}
-		}
-
-		function moveDrag(event) {
-			if (!drag || event.pointerId !== drag.pointerId) {
-				return;
-			}
-			if (drag.mouse && (event.buttons & 1) === 0) {
-				finishDrag(event);
-				return;
-			}
-			drag.samples.push({ x: event.clientX, time: event.timeStamp });
-			if (drag.samples.length > 8) {
-				drag.samples.shift();
-			}
-
-			const horizontal = event.clientX - drag.x;
-			if (!drag.started) {
-				const vertical = Math.abs(event.clientY - drag.y);
-				if (vertical >= dragThreshold * 2 && vertical > Math.abs(horizontal) * 1.5) {
-					suppressClick = true;
-					finishDrag(event);
-					return;
-				}
-				if (Math.abs(horizontal) < dragThreshold || Math.abs(horizontal) <= vertical) {
-					return;
-				}
-				drag.started = true;
-				viewport.classList.add('wp-carousel__viewport--dragging');
-				drag.start = startSwipe();
-				viewport.setPointerCapture(event.pointerId);
-			}
-			if (Math.abs(horizontal) >= dragThreshold) {
-				drag.horizontal = horizontal;
-			}
-			event.preventDefault();
-			const pages = swipePages(drag.start.anchor);
-			const origin = drag.start.left * pages.direction;
-			const lower = Math.min(pages.previous, origin);
-			const upper = Math.max(pages.next, origin);
-			const position = origin - horizontal * pages.direction;
-			viewport.scrollLeft = Math.max(lower, Math.min(upper, position)) * pages.direction;
-		}
-
-		viewport.addEventListener('pointerdown', function (event) {
-			suppressClick = false;
-			const mouse = event.pointerType === 'mouse';
-			const touch = supportsTouchSwipe && event.pointerType === 'touch';
-			if (drag || (!mouse && !touch) || !event.isPrimary || event.button !== 0 ||
-				event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
-				!viewport.classList.contains('wp-carousel__viewport--draggable')) {
-				return;
-			}
-			drag = {
-				pointerId: event.pointerId,
-				mouse,
-				x: event.clientX,
-				y: event.clientY,
-				horizontal: 0,
-				samples: [{ x: event.clientX, time: event.timeStamp }],
-				started: false,
-				listeners: new AbortController(),
-			};
-			const options = { signal: drag.listeners.signal, capture: true };
-			if (touch) {
-				window.addEventListener('pointerdown', cancelOnExtraTouch, options);
-			}
-			window.addEventListener('pointermove', moveDrag, options);
-			window.addEventListener('pointerup', finishDrag, options);
-			window.addEventListener('pointercancel', finishDrag, options);
-			window.addEventListener('blur', finishDrag, { signal: drag.listeners.signal });
-			viewport.addEventListener('lostpointercapture', function (event) {
-				// Touch can transfer its implicit capture from the cover to the viewport.
-				if (event.target === viewport) {
-					finishDrag(event);
-				}
-			}, options);
-		});
-
-		// Link and image dragging would take over the pointer before the carousel can scroll.
-		viewport.addEventListener('dragstart', function (event) {
-			if (viewport.classList.contains('wp-carousel__viewport--draggable') &&
-				event.target instanceof Element && event.target.closest('.wp-carousel__link')) {
-				event.preventDefault();
-			}
-		});
-		viewport.addEventListener('click', function (event) {
-			if (suppressClick && event.detail !== 0) {
-				suppressClick = false;
-				event.preventDefault();
-				event.stopImmediatePropagation();
-			}
-		}, true);
-	}
 
 	function initializeCarousel(carousel) {
+		const Swiper = window.WPCarouselSwiper;
 		const viewport = carousel.querySelector('.wp-carousel__viewport');
+		const list = viewport?.querySelector('.wp-carousel__list');
 		const previous = carousel.querySelector('.wp-carousel__prev');
 		const next = carousel.querySelector('.wp-carousel__next');
 		const navigation = carousel.dataset.navigation;
 		const showArrows = navigation !== 'none' && navigation !== 'dots';
 		const dots = carousel.querySelector('.wp-carousel__dots');
-		if (!viewport || !previous || !next) {
+		if (typeof Swiper !== 'function' || !list || !previous || !next || list.children.length < 2) {
 			return;
 		}
 
-		const items = viewport.querySelectorAll('.wp-carousel__item');
-		if (items.length < 2) {
-			return;
+		function coverCount() {
+			const styles = window.getComputedStyle(list);
+			const preferred = Number(styles.getPropertyValue('--wp-carousel-visible')) || 5;
+			const cap = Number(styles.getPropertyValue('--wp-carousel-column-cap')) || 8;
+			return Math.max(1, Math.min(preferred, cap));
 		}
 
-		const supportsSwipe = 'PointerEvent' in window && 'AbortController' in window &&
-			typeof viewport.setPointerCapture === 'function';
-		let stride = 0;
-		let pagePositions = [0];
+		function speed() {
+			return reduceMotion.matches ? 0 : transitionSpeed;
+		}
+
+		function setSideArrowVisibility(count) {
+			if (navigation === 'side') {
+				previous.hidden = list.children.length <= count;
+				next.hidden = previous.hidden;
+			}
+		}
+
+		let columns = coverCount();
+		setSideArrowVisibility(columns);
+		let width = viewport.clientWidth;
+		const spacing = parseFloat(window.getComputedStyle(list).columnGap) || 0;
+		viewport.classList.add('wp-carousel__viewport--swiper');
+		const swiper = new Swiper(viewport, {
+			init: false,
+			wrapperClass: 'wp-carousel__list',
+			slideClass: 'wp-carousel__item',
+			containerModifierClass: 'wp-carousel__swiper-',
+			slideActiveClass: 'wp-carousel__item--active',
+			slidePrevClass: 'wp-carousel__item--previous',
+			slideNextClass: 'wp-carousel__item--next',
+			slidesPerView: columns,
+			slidesPerGroup: columns,
+			spaceBetween: spacing,
+			speed: speed(),
+			threshold: 12,
+			grabCursor: true,
+			touchEventsTarget: 'container',
+			touchStartPreventDefault: false,
+			edgeSwipeDetection: true,
+			resizeObserver: false,
+			updateOnWindowResize: false,
+			mousewheel: { enabled: true, forceToAxis: true, releaseOnEdges: true },
+		});
+
 		let activeDot;
-		let swipeMotion;
+		let updateQueued = false;
+		let swipeStartPage;
+		let swipeDirection;
+		let suppressOppositeClick = false;
+		let pinching = false;
 
-		function direction() {
-			return window.getComputedStyle(viewport).direction === 'rtl' ? -1 : 1;
+		function goToPage(page, duration = speed()) {
+			const index = Math.max(0, Math.min(swiper.snapGrid.length - 1, page));
+			swiper.slideTo(index * swiper.params.slidesPerGroup, duration);
 		}
 
-		function scrollRange() {
-			return viewport.scrollWidth - viewport.clientWidth;
-		}
-
-		function scrollPosition() {
-			return viewport.scrollLeft * direction();
-		}
-
-		function navigationPosition() {
-			return swipeMotion ? swipeMotion.target : scrollPosition();
-		}
-
-		function stopSwipeMotion() {
-			if (swipeMotion) {
-				window.cancelAnimationFrame(swipeMotion.frame);
-				swipeMotion = undefined;
-				viewport.classList.remove('wp-carousel__viewport--settling');
-			}
-		}
-
-		function startSwipe() {
-			const anchor = navigationPosition();
-			const left = viewport.scrollLeft;
-			stopSwipeMotion();
-			viewport.scrollTo({ left, behavior: 'instant' });
-			return { anchor, left };
-		}
-
-		function settleSwipe(position, speed = 0) {
-			const target = Math.max(0, Math.min(scrollRange(), position));
-			const sign = direction();
-			const from = viewport.scrollLeft * sign;
-			if (reduceMotion.matches || Math.abs(from - target) <= edgeTolerance) {
-				viewport.scrollLeft = target * sign;
-				stopSwipeMotion();
+		function updateDots(count, page) {
+			if (!dots) {
 				return;
 			}
-			if (swipeMotion) {
-				window.cancelAnimationFrame(swipeMotion.frame);
+			const dotCount = count > 1 ? count : 0;
+			const label = dots.dataset.pageLabel || '%d';
+			for (let index = dots.childElementCount; index < dotCount; index += 1) {
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'wp-carousel__dot';
+				button.setAttribute('aria-label', label.replace(/%(?:1\$)?d/, String(index + 1)));
+				button.setAttribute('aria-controls', viewport.id);
+				button.addEventListener('click', function () { goToPage(index); });
+				dots.appendChild(button);
 			}
-			viewport.classList.add('wp-carousel__viewport--settling');
-			const duration = Math.max(minimumSettleDuration, settleDuration - Math.max(0, speed - 0.4) * 65);
-			const started = window.performance.now();
-			function moveFrame(time) {
-				const progress = reduceMotion.matches ? 1 : Math.max(0, Math.min(1, (time - started) / duration));
-				const remaining = (1 - progress) ** 3;
-				viewport.scrollLeft = (target + (from - target) * remaining) * sign;
-				if (progress === 1) {
-					stopSwipeMotion();
-				} else {
-					swipeMotion.frame = window.requestAnimationFrame(moveFrame);
-				}
+			while (dots.childElementCount > dotCount) {
+				dots.lastElementChild.remove();
 			}
-			swipeMotion = { target, frame: window.requestAnimationFrame(moveFrame) };
-		}
-
-		function scrollTo(position) {
-			if (swipeMotion) {
-				settleSwipe(position);
+			dots.hidden = dotCount === 0;
+			const current = dots.children[page];
+			if (current === activeDot) {
 				return;
 			}
-			const destination = Math.max(0, Math.min(scrollRange(), position));
-			viewport.scrollTo({ left: destination * direction(), behavior: reduceMotion.matches ? 'auto' : 'smooth' });
-		}
-
-		function nearestPage(position) {
-			for (let page = 1; page < pagePositions.length; page += 1) {
-				const midpoint = (pagePositions[page - 1] + pagePositions[page]) / 2;
-				if (position < midpoint) {
-					return page - 1;
-				}
-			}
-			return pagePositions.length - 1;
-		}
-
-		function swipePages(position) {
-			const sign = direction();
-			const page = nearestPage(position);
-			return {
-				direction: sign,
-				previous: pagePositions[Math.max(0, page - 1)],
-				current: pagePositions[page],
-				next: pagePositions[Math.min(pagePositions.length - 1, page + 1)],
-			};
-		}
-
-		function updateActiveDot(position) {
-			if (!dots || dots.hidden) {
+			activeDot?.removeAttribute('aria-current');
+			activeDot = current;
+			if (!current) {
 				return;
 			}
-			const currentDot = dots.children[nearestPage(position)];
-			if (currentDot === activeDot) {
-				return;
-			}
-			if (activeDot) {
-				activeDot.removeAttribute('aria-current');
-			}
-			currentDot.setAttribute('aria-current', 'true');
-			activeDot = currentDot;
-
+			current.setAttribute('aria-current', 'true');
 			const bounds = dots.getBoundingClientRect();
-			const dot = currentDot.getBoundingClientRect();
-			if (dot.left < bounds.left) {
-				dots.scrollBy({ left: dot.left - bounds.left - 4 });
-			} else if (dot.right > bounds.right) {
-				dots.scrollBy({ left: dot.right - bounds.right + 4 });
+			const button = current.getBoundingClientRect();
+			if (button.left < bounds.left) {
+				dots.scrollBy({ left: button.left - bounds.left - 4 });
+			} else if (button.right > bounds.right) {
+				dots.scrollBy({ left: button.right - bounds.right + 4 });
 			}
 		}
 
 		function updateControls() {
-			const position = scrollPosition();
-			previous.setAttribute('aria-disabled', String(position <= edgeTolerance));
-			next.setAttribute('aria-disabled', String(position >= scrollRange() - edgeTolerance));
-			updateActiveDot(position);
-		}
-
-		function updateDots() {
-			if (!dots) {
-				return;
-			}
-			const count = pagePositions.length > 1 ? pagePositions.length : 0;
-			const label = dots.dataset.pageLabel || '%d';
-			for (let page = dots.childElementCount; page < count; page += 1) {
-				const button = document.createElement('button');
-				button.type = 'button';
-				button.className = 'wp-carousel__dot';
-				button.setAttribute('aria-label', label.replace(/%(?:1\$)?d/, String(page + 1)));
-				button.setAttribute('aria-controls', viewport.id);
-				button.addEventListener('click', function () {
-					scrollTo(pagePositions[page]);
-				});
-				dots.appendChild(button);
-			}
-			while (dots.childElementCount > count) {
-				dots.lastElementChild.remove();
-			}
-			dots.hidden = count === 0;
-		}
-
-		function updateLayout() {
-			const arrowsHidden = !showArrows || scrollRange() <= edgeTolerance;
+			const count = swiper.snapGrid.length;
+			const page = swiper.snapIndex;
+			const arrowsHidden = !showArrows || count <= 1;
 			previous.hidden = arrowsHidden;
 			next.hidden = arrowsHidden;
-			stride = Math.abs(items[1].getBoundingClientRect().left - items[0].getBoundingClientRect().left);
-			const range = scrollRange();
-			viewport.classList.toggle('wp-carousel__viewport--draggable', supportsSwipe && range > edgeTolerance);
-			if (range <= edgeTolerance || stride === 0) {
-				pagePositions = [0];
-			} else {
-				const pageSize = Math.max(1, Math.round(viewport.clientWidth / stride));
-				const count = Math.max(2, Math.ceil(items.length / pageSize));
-				pagePositions = Array.from({ length: count }, (_, page) =>
-					page === count - 1 ? range : page * pageSize * stride
-				);
-			}
-			if (swipeMotion && !pagePositions.some(position => Math.abs(position - swipeMotion.target) <= edgeTolerance)) {
-				stopSwipeMotion();
-			}
-			updateDots();
-			updateControls();
+			previous.setAttribute('aria-disabled', String(page <= 0));
+			next.setAttribute('aria-disabled', String(page >= count - 1));
+			updateDots(count, page);
 		}
 
-		if (supportsSwipe) {
-			enableSwipe(viewport, startSwipe, swipePages, settleSwipe);
-			viewport.addEventListener('wheel', stopSwipeMotion, { passive: true });
+		function scheduleControls() {
+			if (updateQueued) {
+				return;
+			}
+			updateQueued = true;
+			queueMicrotask(function () {
+				updateQueued = false;
+				updateControls();
+			});
 		}
+
+		function pauseForPinch(event) {
+			if (event.touches.length > 1) {
+				pinching = true;
+				swiper.allowTouchMove = false;
+			}
+		}
+
+		function restoreTouchMove(event) {
+			if (event.touches.length === 0) {
+				document.removeEventListener('touchstart', pauseForPinch, true);
+				document.removeEventListener('touchend', restoreTouchMove, true);
+				document.removeEventListener('touchcancel', restoreTouchMove, true);
+				swiper.allowTouchMove = true;
+			}
+		}
+
+		swiper.on('touchStart', function (instance, event) {
+			swipeStartPage = swiper.snapIndex;
+			swipeDirection = undefined;
+			pinching = false;
+			if (event.pointerType === 'touch') {
+				const options = { capture: true, passive: true };
+				document.addEventListener('touchstart', pauseForPinch, options);
+				document.addEventListener('touchend', restoreTouchMove, options);
+				document.addEventListener('touchcancel', restoreTouchMove, options);
+			}
+		});
+		swiper.on('sliderMove', function () {
+			if (Math.abs(swiper.touches.diff) >= swiper.params.threshold) {
+				swipeDirection = swiper.swipeDirection;
+			}
+		});
+		swiper.on('touchMoveOpposite', function () { suppressOppositeClick = true; });
+		swiper.on('touchEnd', function (instance, event) {
+			if (!swipeDirection) {
+				return;
+			}
+			const cancelled = pinching || event.type.includes('cancel') || (event.touches && event.touches.length > 0);
+			const step = cancelled ? 0 : swipeDirection === 'next' ? 1 : -1;
+			const page = Math.max(0, Math.min(swiper.snapGrid.length - 1, swipeStartPage + step));
+			swipeDirection = undefined;
+
+			// Swiper finishes handling the release before its final page is checked.
+			queueMicrotask(function () {
+				const position = swiper.rtlTranslate ? swiper.translate : -swiper.translate;
+				if (swiper.snapIndex !== page || Math.abs(position - swiper.snapGrid[page]) > edgeTolerance) {
+					goToPage(page);
+				}
+			});
+		});
+		swiper.on('snapIndexChange snapGridLengthChange', scheduleControls);
+		swiper.init();
+		updateControls();
 
 		previous.addEventListener('click', function () {
-			const position = navigationPosition() - edgeTolerance;
-			for (let page = pagePositions.length - 1; page >= 0; page -= 1) {
-				if (pagePositions[page] < position) {
-					scrollTo(pagePositions[page]);
-					break;
-				}
+			if (swiper.snapIndex > 0) {
+				goToPage(swiper.snapIndex - 1);
 			}
 		});
 		next.addEventListener('click', function () {
-			const position = navigationPosition() + edgeTolerance;
-			const target = pagePositions.find(page => page > position);
-			if (target !== undefined) {
-				scrollTo(target);
+			if (swiper.snapIndex < swiper.snapGrid.length - 1) {
+				goToPage(swiper.snapIndex + 1);
 			}
 		});
 		viewport.addEventListener('keydown', function (event) {
-			if (event.target !== viewport || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || scrollRange() <= edgeTolerance) {
+			if (event.target !== viewport || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || swiper.isLocked) {
 				return;
 			}
-
+			const direction = swiper.rtlTranslate ? -1 : 1;
 			switch (event.key) {
 				case 'ArrowLeft':
-					scrollTo(navigationPosition() - direction() * stride);
+					goToPage(swiper.snapIndex - direction);
 					break;
 				case 'ArrowRight':
-					scrollTo(navigationPosition() + direction() * stride);
+					goToPage(swiper.snapIndex + direction);
 					break;
 				case 'Home':
-					scrollTo(0);
+					goToPage(0);
 					break;
 				case 'End':
-					scrollTo(scrollRange());
+					goToPage(swiper.snapGrid.length - 1);
 					break;
 				default:
 					return;
 			}
-
 			event.preventDefault();
 		});
-		viewport.addEventListener('scroll', updateControls, { passive: true });
+		viewport.addEventListener('focusin', function (event) {
+			const item = event.target.closest('.wp-carousel__item');
+			const index = swiper.slides.indexOf(item);
+			if (index < 0) {
+				return;
+			}
+			const slideStart = swiper.slidesGrid[index];
+			const slideEnd = slideStart + swiper.slidesSizesGrid[index];
+			const pageStart = swiper.snapGrid[swiper.snapIndex];
+			if (slideStart < pageStart - edgeTolerance || slideEnd > pageStart + swiper.size + edgeTolerance) {
+				goToPage(Math.floor(index / swiper.params.slidesPerGroup), 0);
+			}
+		});
+		viewport.addEventListener('dragstart', function (event) {
+			if (!swiper.isLocked && event.target instanceof Element && event.target.closest('.wp-carousel__link')) {
+				event.preventDefault();
+			}
+		});
+		viewport.addEventListener('pointerdown', function () { suppressOppositeClick = false; });
+		viewport.addEventListener('click', function (event) {
+			if (suppressOppositeClick && event.detail !== 0) {
+				suppressOppositeClick = false;
+				event.preventDefault();
+				event.stopImmediatePropagation();
+			}
+		}, true);
+		reduceMotion.addEventListener('change', function () {
+			swiper.params.speed = speed();
+			if (reduceMotion.matches && swiper.animating) {
+				goToPage(swiper.snapIndex, 0);
+			}
+		});
+
+		function updateLayout() {
+			const nextColumns = coverCount();
+			if (nextColumns !== columns) {
+				setSideArrowVisibility(nextColumns);
+			}
+			const nextWidth = viewport.clientWidth;
+			if (nextWidth === 0 || (nextWidth === width && nextColumns === columns)) {
+				return;
+			}
+			width = nextWidth;
+			columns = nextColumns;
+			swiper.params.slidesPerView = columns;
+			swiper.params.slidesPerGroup = columns;
+			swiper.update();
+			updateControls();
+		}
 
 		if ('ResizeObserver' in window) {
-			const observer = new window.ResizeObserver(updateLayout);
+			const observer = new ResizeObserver(function () { window.requestAnimationFrame(updateLayout); });
 			observer.observe(viewport);
 		} else {
 			window.addEventListener('resize', updateLayout);
 		}
-		updateLayout();
 	}
 
 	function initialize() {

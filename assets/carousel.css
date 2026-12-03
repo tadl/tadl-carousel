@@ -38,37 +38,27 @@
 	scroll-snap-type: inline mandatory;
 }
 
-.wp-carousel__viewport--draggable {
+.wp-carousel__viewport--swiper {
+	box-sizing: border-box;
+	overflow: hidden;
+	overflow: clip;
+	padding-inline: .25rem;
 	scrollbar-width: none;
 	touch-action: pan-y pinch-zoom;
 }
 
-.wp-carousel__viewport--draggable::-webkit-scrollbar {
-	display: none;
-}
-
-.wp-carousel__viewport--draggable,
-.wp-carousel__viewport--draggable .wp-carousel__link {
-	cursor: grab;
-}
-
-.wp-carousel__viewport--dragging,
-.wp-carousel__viewport--settling {
-	scroll-snap-type: none;
-}
-
-.wp-carousel__viewport--dragging {
-	user-select: none;
-}
-
-.wp-carousel__viewport--dragging,
-.wp-carousel__viewport--dragging .wp-carousel__link {
-	cursor: grabbing;
+.wp-carousel .wp-carousel__viewport--swiper > .wp-carousel__list {
+	position: relative;
+	column-gap: 0;
+	padding-inline: 0;
+	transition-property: transform;
+	transition-timing-function: ease-out;
 }
 
 .wp-carousel .wp-carousel__list {
 	--wp-carousel-gap: .75rem;
-	--wp-carousel-columns: var(--wp-carousel-visible, 5);
+	--wp-carousel-column-cap: 8;
+	--wp-carousel-columns: min(var(--wp-carousel-visible, 5), var(--wp-carousel-column-cap));
 	display: flex;
 	gap: var(--wp-carousel-gap);
 	list-style: none;
@@ -78,31 +68,31 @@
 
 @container wp-carousel (max-width: 62rem) {
 	.wp-carousel .wp-carousel__list {
-		--wp-carousel-columns: min(var(--wp-carousel-visible, 5), 5);
+		--wp-carousel-column-cap: 5;
 	}
 }
 
 @container wp-carousel (max-width: 49rem) {
 	.wp-carousel .wp-carousel__list {
-		--wp-carousel-columns: min(var(--wp-carousel-visible, 5), 4);
+		--wp-carousel-column-cap: 4;
 	}
 }
 
 @container wp-carousel (max-width: 37rem) {
 	.wp-carousel .wp-carousel__list {
-		--wp-carousel-columns: min(var(--wp-carousel-visible, 5), 3);
+		--wp-carousel-column-cap: 3;
 	}
 }
 
 @container wp-carousel (max-width: 27rem) {
 	.wp-carousel .wp-carousel__list {
-		--wp-carousel-columns: min(var(--wp-carousel-visible, 5), 2);
+		--wp-carousel-column-cap: 2;
 	}
 }
 
 @container wp-carousel (max-width: 15rem) {
 	.wp-carousel .wp-carousel__list {
-		--wp-carousel-columns: 1;
+		--wp-carousel-column-cap: 1;
 	}
 }
 
@@ -112,6 +102,14 @@
 	min-inline-size: 0;
 	margin: 0;
 	scroll-snap-align: start;
+}
+
+.wp-carousel__viewport--swiper .wp-carousel__item {
+	flex: 0 0 auto;
+}
+
+.wp-carousel__viewport--swiper .wp-carousel__link {
+	cursor: inherit;
 }
 
 .wp-carousel .wp-carousel__link {
@@ -436,7 +434,7 @@
 
 @container wp-carousel (max-width: 27rem) {
 	.wp-carousel:is([data-appearance="kcl"], [data-appearance="sbbdl"]) .wp-carousel__list {
-		--wp-carousel-columns: 1;
+		--wp-carousel-column-cap: 1;
 	}
 
 	.wp-carousel[data-appearance="sbbdl"] .wp-carousel__header {
