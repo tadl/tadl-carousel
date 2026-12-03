@@ -1,0 +1,5 @@
+{
+  "kind": "plugin",
+  "slug": "wp-carousel",
+  "package_paths": ["wp-carousel.php", "includes/", "assets/", "readme.txt"]
+}

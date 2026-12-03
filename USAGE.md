@@ -1,0 +1,21 @@
+# WP Carousel user guide
+
+## Install
+
+Download the ZIP and upload it under **Plugins → Add New Plugin → Upload Plugin**. Activate **WP Carousel**. Use **Dashboard → Updates** to check for new releases. [WP Carousel downloads](https://wordpress.tools.tadl.org/plugins/wp-carousel)
+
+## Create and embed a carousel
+
+1. Open **Carousels → Add New Carousel**. Give it a name that staff can recognize. That name appears in the WordPress dashboard.
+2. Paste the public **Lists URL**. You can copy the address of a public Lists page or use the JSON feed or slider link from Lists. [TADL Lists](https://lists.tadl.org/)
+3. Enter a **Heading** to show above the covers. Set **Covers per view** to the maximum number of covers shown at once on a wide screen. Visitors can scroll through the rest of the list.
+4. Choose **Navigation** controls. You can use Previous/Next below the covers, side arrows, page dots, dots with Previous/Next, or scroll only. Visitors can swipe with any option. Choose whether to show book titles and a **View all** link, then publish the carousel.
+5. Copy the shortcode and paste it into a **Shortcode** block or a text area that runs shortcodes. A shortcode looks like `[wp_carousel id="123"]`. Use the same shortcode anywhere you want the same carousel.
+
+Edit a carousel from **Carousels → All Carousels**. Changing its name, heading, source or layout keeps the shortcode the same. To take a carousel off the site, change its status to draft. To remove it from just one page, remove that page's shortcode.
+
+## Refresh a list
+
+Lists normally refresh when a carousel is viewed and its cache expires. To check a source immediately, save the URL and click **Refresh list**. The **List cache** section shows the last successful refresh and the number of books retrieved. If the website uses page caching, clear the affected page's cache when checking an immediate change.
+
+For existing SBBDL or KCL shortcodes, follow the [migration guide](https://github.com/tadl/wp-carousel/blob/main/MIGRATION.md).
