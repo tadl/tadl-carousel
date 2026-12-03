@@ -38,6 +38,17 @@
 	scroll-snap-type: inline mandatory;
 }
 
+/* Keep the native track scrollable while Swiper loads without flashing its scrollbar. */
+@media (scripting: enabled) {
+	.wp-carousel__viewport {
+		scrollbar-width: none;
+	}
+
+	.wp-carousel__viewport::-webkit-scrollbar {
+		display: none;
+	}
+}
+
 .wp-carousel__viewport--swiper {
 	box-sizing: border-box;
 	overflow: hidden;

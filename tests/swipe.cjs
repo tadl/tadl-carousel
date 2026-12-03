@@ -177,8 +177,8 @@ async function checkTouchSwipe(browser) {
 	}
 }
 
-async function checkFallback(browser) {
-	const page = await browser.newPage({ javaScriptEnabled: false });
+async function checkNativeTrack(browser, javaScriptEnabled) {
+	const page = await browser.newPage({ javaScriptEnabled });
 	page.setDefaultTimeout(8000);
 	try {
 		const viewport = await load(page, 'ltr', false);
@@ -186,7 +186,11 @@ async function checkFallback(browser) {
 			scrollbar: getComputedStyle(el).scrollbarWidth,
 			canScroll: el.scrollWidth > el.clientWidth
 		}));
-		assert.notEqual(css.scrollbar, 'none');
+		if (javaScriptEnabled) {
+			assert.equal(css.scrollbar, 'none', 'The scrollbar should be hidden before Swiper loads.');
+		} else {
+			assert.notEqual(css.scrollbar, 'none', 'The native scrollbar should be available with JavaScript disabled.');
+		}
 		assert.equal(css.canScroll, true);
 	} finally {
 		await page.close();
@@ -201,7 +205,8 @@ async function checkFallback(browser) {
 			await checkSwipe(browser, 'rtl');
 			await checkFastReverseSwipes(browser, 'ltr');
 			await checkFastReverseSwipes(browser, 'rtl');
-			await checkFallback(browser);
+			await checkNativeTrack(browser, true);
+			await checkNativeTrack(browser, false);
 			console.log(engine.name() + ' passed full-page and rapid reverse mouse swipes, book links and scrollbar fallback.');
 			if (engine === chromium) {
 				await checkTouchSwipe(browser);

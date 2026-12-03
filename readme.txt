@@ -2,7 +2,7 @@
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1.5
-Stable tag: 0.3.0
+Stable tag: 0.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -13,6 +13,9 @@ Display book covers from TADL Lists in responsive WordPress carousels.
 For setup and instructions, visit https://wordpress.tools.tadl.org/plugins/wp-carousel.
 
 == Changelog ==
+
+= 0.3.1 =
+* Hide the temporary carousel scrollbar while Swiper loads and retain the scrollbar when JavaScript is disabled.
 
 = 0.3.0 =
 * Use bundled SwiperJS for mouse, touch, and trackpad gestures. Each accepted swipe moves one full page of covers.
