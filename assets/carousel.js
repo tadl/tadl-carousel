@@ -5,14 +5,12 @@
 	const edgeTolerance = 1;
 	const dragThreshold = 6;
 
-	function enableMouseDrag(viewport, snapAfterDrag) {
+	function enableSwipe(viewport, swipePages, scrollTo) {
+		const supportsTouchSwipe = window.CSS && window.CSS.supports('touch-action', 'pan-y pinch-zoom');
 		let drag;
 		let suppressClick = false;
 
-		function finishDrag(event) {
-			if (!drag || (event.pointerId !== undefined && event.pointerId !== drag.pointerId)) {
-				return;
-			}
+		function endDrag(horizontal) {
 			const finished = drag;
 			drag = undefined;
 			finished.listeners.abort();
@@ -20,20 +18,36 @@
 				return;
 			}
 
-			const endLeft = viewport.scrollLeft;
 			viewport.classList.remove('wp-carousel__viewport--dragging');
 			if (viewport.hasPointerCapture(finished.pointerId)) {
 				viewport.releasePointerCapture(finished.pointerId);
 			}
 			suppressClick = true;
-			snapAfterDrag(finished.startLeft, endLeft);
+			const pages = swipePages(finished.startLeft);
+			if (Math.abs(horizontal) < dragThreshold) {
+				scrollTo(pages.current);
+			} else {
+				scrollTo(horizontal * pages.direction < 0 ? pages.next : pages.previous);
+			}
+		}
+
+		function finishDrag(event) {
+			if (drag && (event.pointerId === undefined || event.pointerId === drag.pointerId)) {
+				endDrag(event.type === 'pointerup' ? event.clientX - drag.x : 0);
+			}
+		}
+
+		function cancelOnExtraTouch(event) {
+			if (drag && event.pointerType === 'touch' && event.pointerId !== drag.pointerId) {
+				endDrag(0);
+			}
 		}
 
 		function moveDrag(event) {
 			if (!drag || event.pointerId !== drag.pointerId) {
 				return;
 			}
-			if ((event.buttons & 1) === 0) {
+			if (drag.mouse && (event.buttons & 1) === 0) {
 				finishDrag(event);
 				return;
 			}
@@ -54,30 +68,43 @@
 				viewport.setPointerCapture(event.pointerId);
 			}
 			event.preventDefault();
-			viewport.scrollLeft = drag.startLeft - horizontal;
+			const pages = swipePages(drag.startLeft);
+			const position = (drag.startLeft - horizontal) * pages.direction;
+			viewport.scrollLeft = Math.max(pages.previous, Math.min(pages.next, position)) * pages.direction;
 		}
 
 		viewport.addEventListener('pointerdown', function (event) {
 			suppressClick = false;
-			if (drag || event.pointerType !== 'mouse' || !event.isPrimary || event.button !== 0 ||
+			const mouse = event.pointerType === 'mouse';
+			const touch = supportsTouchSwipe && event.pointerType === 'touch';
+			if (drag || (!mouse && !touch) || !event.isPrimary || event.button !== 0 ||
 				event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
 				!viewport.classList.contains('wp-carousel__viewport--draggable')) {
 				return;
 			}
 			drag = {
 				pointerId: event.pointerId,
+				mouse,
 				x: event.clientX,
 				y: event.clientY,
 				startLeft: viewport.scrollLeft,
 				started: false,
 				listeners: new AbortController(),
 			};
-			const options = { signal: drag.listeners.signal };
+			const options = { signal: drag.listeners.signal, capture: true };
+			if (touch) {
+				window.addEventListener('pointerdown', cancelOnExtraTouch, options);
+			}
 			window.addEventListener('pointermove', moveDrag, options);
 			window.addEventListener('pointerup', finishDrag, options);
 			window.addEventListener('pointercancel', finishDrag, options);
-			window.addEventListener('blur', finishDrag, options);
-			viewport.addEventListener('lostpointercapture', finishDrag, options);
+			window.addEventListener('blur', finishDrag, { signal: drag.listeners.signal });
+			viewport.addEventListener('lostpointercapture', function (event) {
+				// Touch can transfer its implicit capture from the cover to the viewport.
+				if (event.target === viewport) {
+					finishDrag(event);
+				}
+			}, options);
 		});
 
 		// Link and image dragging would take over the pointer before the carousel can scroll.
@@ -112,7 +139,7 @@
 			return;
 		}
 
-		const supportsMouseDrag = 'PointerEvent' in window && 'AbortController' in window &&
+		const supportsSwipe = 'PointerEvent' in window && 'AbortController' in window &&
 			typeof viewport.setPointerCapture === 'function';
 		let stride = 0;
 		let pagePositions = [0];
@@ -135,19 +162,32 @@
 			viewport.scrollTo({ left: destination * direction(), behavior: reduceMotion.matches ? 'auto' : 'smooth' });
 		}
 
+		function nearestPage(position) {
+			for (let page = 1; page < pagePositions.length; page += 1) {
+				const midpoint = (pagePositions[page - 1] + pagePositions[page]) / 2;
+				if (position < midpoint) {
+					return page - 1;
+				}
+			}
+			return pagePositions.length - 1;
+		}
+
+		function swipePages(startLeft) {
+			const sign = direction();
+			const page = nearestPage(startLeft * sign);
+			return {
+				direction: sign,
+				previous: pagePositions[Math.max(0, page - 1)],
+				current: pagePositions[page],
+				next: pagePositions[Math.min(pagePositions.length - 1, page + 1)],
+			};
+		}
+
 		function updateActiveDot(position) {
 			if (!dots || dots.hidden) {
 				return;
 			}
-			let currentPage = 0;
-			for (let page = 1; page < pagePositions.length; page += 1) {
-				const midpoint = (pagePositions[page - 1] + pagePositions[page]) / 2;
-				if (position < midpoint) {
-					break;
-				}
-				currentPage = page;
-			}
-			const currentDot = dots.children[currentPage];
+			const currentDot = dots.children[nearestPage(position)];
 			if (currentDot === activeDot) {
 				return;
 			}
@@ -202,7 +242,7 @@
 			next.hidden = arrowsHidden;
 			stride = Math.abs(items[1].getBoundingClientRect().left - items[0].getBoundingClientRect().left);
 			const range = scrollRange();
-			viewport.classList.toggle('wp-carousel__viewport--draggable', supportsMouseDrag && range > edgeTolerance);
+			viewport.classList.toggle('wp-carousel__viewport--draggable', supportsSwipe && range > edgeTolerance);
 			if (range <= edgeTolerance || stride === 0) {
 				pagePositions = [0];
 			} else {
@@ -216,20 +256,8 @@
 			updateControls();
 		}
 
-		if (supportsMouseDrag) {
-			enableMouseDrag(viewport, function (startLeft, endLeft) {
-				if (stride === 0) {
-					return;
-				}
-				const sign = direction();
-				const start = startLeft * sign;
-				const end = endLeft * sign;
-				let card = Math.round(end / stride);
-				if (card === Math.round(start / stride) && Math.abs(end - start) > edgeTolerance) {
-					card += Math.sign(end - start);
-				}
-				scrollTo(card * stride);
-			});
+		if (supportsSwipe) {
+			enableSwipe(viewport, swipePages, scrollTo);
 		}
 
 		previous.addEventListener('click', function () {

@@ -31,7 +31,7 @@ node --check assets/carousel.js
 php tests/lists.php /path/to/local-wordpress/wp-load.php
 ```
 
-With `playwright-core` and its Chromium and WebKit browsers installed, run `node tests/swipe.cjs` to check desktop mouse swipes, book links and the scrollbar fallback.
+With `playwright-core` and its Chromium and WebKit browsers installed, run `node tests/swipe.cjs` to check full-page swipes, book links and the scrollbar fallback.
 
 For a smoke test, publish a carousel with a public Lists URL. Use **Refresh list** and check its book count and timestamp. Embed it twice on one page and verify that the controls move each carousel independently, including at phone widths. With JavaScript disabled, verify that visitors can scroll across the covers and open the catalog links.
 

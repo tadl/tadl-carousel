@@ -16,15 +16,16 @@ const cards = Array.from({ length: 10 }, (_, index) => `
 		<a class="wp-carousel__link" href="#book-${index}">
 			<span class="wp-carousel__cover"><img src="${cover}" alt="Book ${index}"></span>
 		</a>
-	</li>`).join('');
+	</li>`);
 
-async function load(page, direction, enhanced = true) {
+async function load(page, direction, enhanced = true, count = cards.length) {
 	await page.setContent(`
+		<meta name="viewport" content="width=device-width, initial-scale=1">
 		<style>${css}</style>
 		<main dir="${direction}">
 			<section class="wp-carousel" data-appearance="sbbdl" style="--wp-carousel-visible: 4">
 				<div class="wp-carousel__body">
-					<div class="wp-carousel__viewport" tabindex="0"><ul class="wp-carousel__list">${cards}</ul></div>
+					<div class="wp-carousel__viewport" tabindex="0"><ul class="wp-carousel__list">${cards.slice(0, count).join('')}</ul></div>
 					<button class="wp-carousel__prev" hidden>Previous</button>
 					<button class="wp-carousel__next" hidden>Next</button>
 				</div>
@@ -34,6 +35,42 @@ async function load(page, direction, enhanced = true) {
 		await page.addScriptTag({ path: asset('carousel.js') });
 	}
 	return page.locator(viewportSelector);
+}
+
+async function visibleCover(viewport) {
+	return viewport.evaluate(el => {
+		const covers = [...el.querySelectorAll('img')].map(image => {
+			const rect = image.getBoundingClientRect();
+			return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, image };
+		}).filter(({ x, y, image }) => document.elementFromPoint(x, y) === image);
+		const { x, y } = covers[Math.floor(covers.length / 2)];
+		return { x, y };
+	});
+}
+
+async function position(viewport) {
+	return viewport.evaluate(el => el.scrollLeft);
+}
+
+async function expectPosition(page, target) {
+	await page.waitForFunction(({ selector, target }) =>
+		Math.abs(document.querySelector(selector).scrollLeft - target) <= 1,
+	{ selector: viewportSelector, target });
+}
+
+async function pageTargets(page, viewport, sign) {
+	const pageWidth = await viewport.evaluate(el => el.clientWidth);
+	const next = page.locator('.wp-carousel__next');
+	await next.click();
+	const middle = await position(viewport);
+	assert.ok(middle * sign > pageWidth * 0.9, 'Next should advance a full visible page.');
+	await next.click();
+	const end = await position(viewport);
+	assert.ok((end - middle) * sign > 1, 'Fixture should have a partial last page.');
+	assert.ok((end - middle) * sign < pageWidth, 'Fixture should end with a partial page.');
+	await viewport.press('Home');
+	await expectPosition(page, 0);
+	return { middle, end };
 }
 
 async function checkSwipe(browser, direction) {
@@ -52,13 +89,19 @@ async function checkSwipe(browser, direction) {
 		});
 
 		const sign = direction === 'rtl' ? -1 : 1;
-		const { x, y, width, height } = await image.boundingBox();
-		await page.mouse.move(x + width / 2, y + height / 2);
-		await page.mouse.down();
-		await page.mouse.move(x + width / 2 - 180 * sign, y + height / 2, { steps: 10 });
-		assert.ok(await viewport.evaluate(el => el.scrollLeft) * sign > 100, 'Mouse movement should scroll while held down.');
-		await page.mouse.up();
-		await page.waitForFunction(({ selector, sign }) => document.querySelector(selector).scrollLeft * sign > 100, { selector: viewportSelector, sign });
+		const { middle, end } = await pageTargets(page, viewport, sign);
+		for (const [distance, expected] of [[-48, middle], [-48, end], [-48, end], [48, middle], [48, 0]]) {
+			const { x, y } = await visibleCover(viewport);
+			const start = await position(viewport);
+			await page.mouse.move(x, y);
+			await page.mouse.down();
+			await page.mouse.move(x + distance * sign, y, { steps: 8 });
+			if (start === 0) {
+				assert.ok(await position(viewport) * sign > 20, 'Mouse movement should scroll while held down.');
+			}
+			await page.mouse.up();
+			await expectPosition(page, expected);
+		}
 
 		assert.equal(await page.evaluate(() => window.nativeDrags), 0, 'Cover dragging should stay in the carousel.');
 		assert.equal(new URL(page.url()).hash, '', 'A completed swipe should not open a book.');
@@ -67,6 +110,33 @@ async function checkSwipe(browser, direction) {
 		assert.equal(new URL(page.url()).hash, '#book-2', 'A normal click should still open the book.');
 	} finally {
 		await page.close();
+	}
+}
+
+async function checkTouchSwipe(browser) {
+	const context = await browser.newContext({
+		viewport: { width: 500, height: 760 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce'
+	});
+	try {
+		const page = await context.newPage();
+		page.setDefaultTimeout(8000);
+		const viewport = await load(page, 'ltr', true, 8);
+		const { middle, end } = await pageTargets(page, viewport, 1);
+		const cdp = await context.newCDPSession(page);
+		for (const [distance, expected] of [[-48, middle], [-48, end], [48, middle], [48, 0]]) {
+			const { x, y } = await visibleCover(viewport);
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+			for (let step = 1; step <= 6; step++) {
+				await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + step * distance / 6, y }] });
+			}
+			await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+			await expectPosition(page, expected);
+		}
+		assert.equal(new URL(page.url()).hash, '', 'A touch swipe should not open a book.');
+		await viewport.getByRole('link', { name: 'Book 1' }).tap();
+		assert.equal(new URL(page.url()).hash, '#book-1');
+	} finally {
+		await context.close();
 	}
 }
 
@@ -93,7 +163,11 @@ async function checkFallback(browser) {
 			await checkSwipe(browser, 'ltr');
 			await checkSwipe(browser, 'rtl');
 			await checkFallback(browser);
-			console.log(engine.name() + ' passed mouse swipe, book links and scrollbar fallback.');
+			console.log(engine.name() + ' passed full-page mouse swipe, book links and scrollbar fallback.');
+			if (engine === chromium) {
+				await checkTouchSwipe(browser);
+				console.log('Chromium passed full-page touch swipe and cover tap.');
+			}
 		} finally {
 			await browser.close();
 		}

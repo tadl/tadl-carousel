@@ -2,7 +2,7 @@
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1.5
-Stable tag: 0.2.1
+Stable tag: 0.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -13,6 +13,9 @@ Display book covers from TADL Lists in responsive WordPress carousels.
 For setup and instructions, visit https://wordpress.tools.tadl.org/plugins/wp-carousel.
 
 == Changelog ==
+
+= 0.2.2 =
+* Make touch swipes and mouse drags advance one full view, following the same pages as Previous and Next.
 
 = 0.2.1 =
 * Hide the enhanced carousel's scrollbar and let visitors drag covers with a mouse to swipe through books.
