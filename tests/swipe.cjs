@@ -52,6 +52,19 @@ async function position(viewport) {
 	return viewport.evaluate(el => el.scrollLeft);
 }
 
+async function mouseSwipe(page, viewport, distance, drift = 0) {
+	const { x, y } = await visibleCover(viewport);
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	if (drift) {
+		await page.mouse.move(x, y + drift);
+	}
+	await page.mouse.move(x + distance, y + drift, { steps: 8 });
+	const during = await position(viewport);
+	await page.mouse.up();
+	return during;
+}
+
 async function expectPosition(page, target) {
 	await page.waitForFunction(({ selector, target }) =>
 		Math.abs(document.querySelector(selector).scrollLeft - target) <= 1,
@@ -91,15 +104,12 @@ async function checkSwipe(browser, direction) {
 		const sign = direction === 'rtl' ? -1 : 1;
 		const { middle, end } = await pageTargets(page, viewport, sign);
 		for (const [distance, expected] of [[-48, middle], [-48, end], [-48, end], [48, middle], [48, 0]]) {
-			const { x, y } = await visibleCover(viewport);
 			const start = await position(viewport);
-			await page.mouse.move(x, y);
-			await page.mouse.down();
-			await page.mouse.move(x + distance * sign, y, { steps: 8 });
+			const drift = Math.abs(start - end) <= 1 && expected === middle ? 9 : 0;
+			const during = await mouseSwipe(page, viewport, distance * sign, drift);
 			if (start === 0) {
-				assert.ok(await position(viewport) * sign > 20, 'Mouse movement should scroll while held down.');
+				assert.ok(during * sign > 20, 'Mouse movement should scroll while held down.');
 			}
-			await page.mouse.up();
 			await expectPosition(page, expected);
 		}
 
@@ -108,6 +118,27 @@ async function checkSwipe(browser, direction) {
 		assert.equal(await viewport.evaluate(el => getComputedStyle(el).scrollbarWidth), 'none');
 		await link.click();
 		assert.equal(new URL(page.url()).hash, '#book-2', 'A normal click should still open the book.');
+	} finally {
+		await page.close();
+	}
+}
+
+async function checkFastReverseSwipes(browser, direction) {
+	const page = await browser.newPage({ viewport: { width: 1100, height: 700 }, reducedMotion: 'no-preference' });
+	page.setDefaultTimeout(8000);
+	try {
+		const viewport = await load(page, direction);
+		const sign = direction === 'rtl' ? -1 : 1;
+		const end = await viewport.evaluate(el => el.scrollWidth - el.clientWidth) * sign;
+		await viewport.press('End');
+		await expectPosition(page, end);
+
+		// Start the next gesture during the first page turn.
+		const beforeRelease = await mouseSwipe(page, viewport, 36 * sign);
+		assert.ok(await position(viewport) * sign <= beforeRelease * sign + 1, 'Releasing a backward swipe should not jump toward the end.');
+		await mouseSwipe(page, viewport, 36 * sign);
+		await expectPosition(page, 0);
+		assert.equal(new URL(page.url()).hash, '', 'Rapid swipes should not open a book.');
 	} finally {
 		await page.close();
 	}
@@ -162,8 +193,10 @@ async function checkFallback(browser) {
 		try {
 			await checkSwipe(browser, 'ltr');
 			await checkSwipe(browser, 'rtl');
+			await checkFastReverseSwipes(browser, 'ltr');
+			await checkFastReverseSwipes(browser, 'rtl');
 			await checkFallback(browser);
-			console.log(engine.name() + ' passed full-page mouse swipe, book links and scrollbar fallback.');
+			console.log(engine.name() + ' passed full-page and rapid reverse mouse swipes, book links and scrollbar fallback.');
 			if (engine === chromium) {
 				await checkTouchSwipe(browser);
 				console.log('Chromium passed full-page touch swipe and cover tap.');

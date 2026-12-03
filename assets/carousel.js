@@ -4,13 +4,17 @@
 	const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 	const edgeTolerance = 1;
 	const dragThreshold = 6;
+	const settleDuration = 220;
+	const minimumSettleDuration = 125;
+	const velocityWindow = 96;
+	const releaseHoldLimit = 48;
 
-	function enableSwipe(viewport, swipePages, scrollTo) {
+	function enableSwipe(viewport, startSwipe, swipePages, settleSwipe) {
 		const supportsTouchSwipe = window.CSS && window.CSS.supports('touch-action', 'pan-y pinch-zoom');
 		let drag;
 		let suppressClick = false;
 
-		function endDrag(horizontal) {
+		function endDrag(horizontal, speed = 0) {
 			const finished = drag;
 			drag = undefined;
 			finished.listeners.abort();
@@ -18,23 +22,48 @@
 				return;
 			}
 
-			viewport.classList.remove('wp-carousel__viewport--dragging');
 			if (viewport.hasPointerCapture(finished.pointerId)) {
 				viewport.releasePointerCapture(finished.pointerId);
 			}
 			suppressClick = true;
-			const pages = swipePages(finished.startLeft);
+			const pages = swipePages(finished.start.anchor);
 			if (Math.abs(horizontal) < dragThreshold) {
-				scrollTo(pages.current);
+				settleSwipe(pages.current);
 			} else {
-				scrollTo(horizontal * pages.direction < 0 ? pages.next : pages.previous);
+				settleSwipe(horizontal * pages.direction < 0 ? pages.next : pages.previous, speed);
 			}
+			viewport.classList.remove('wp-carousel__viewport--dragging');
+		}
+
+		function releaseSpeed(event, horizontal) {
+			const last = drag.samples[drag.samples.length - 1];
+			if (event.timeStamp - last.time > releaseHoldLimit) {
+				return 0;
+			}
+			const first = drag.samples.find(sample => event.timeStamp - sample.time <= velocityWindow);
+			const elapsed = event.timeStamp - first.time;
+			const distance = event.clientX - first.x;
+			if (elapsed <= 0 || Math.abs(distance) < dragThreshold * 2 || Math.sign(distance) !== Math.sign(horizontal)) {
+				return 0;
+			}
+			return Math.abs(distance) / elapsed;
 		}
 
 		function finishDrag(event) {
-			if (drag && (event.pointerId === undefined || event.pointerId === drag.pointerId)) {
-				endDrag(event.type === 'pointerup' ? event.clientX - drag.x : 0);
+			if (!drag || (event.pointerId !== undefined && event.pointerId !== drag.pointerId)) {
+				return;
 			}
+			if (event.type !== 'pointerup') {
+				endDrag(0);
+				return;
+			}
+			const horizontal = event.clientX - drag.x;
+			const vertical = event.clientY - drag.y;
+			if (!drag.started && Math.max(Math.abs(horizontal), Math.abs(vertical)) >= dragThreshold) {
+				suppressClick = true;
+			}
+			const committed = Math.abs(horizontal) >= dragThreshold ? horizontal : drag.horizontal;
+			endDrag(committed, drag.started ? releaseSpeed(event, committed) : 0);
 		}
 
 		function cancelOnExtraTouch(event) {
@@ -51,11 +80,15 @@
 				finishDrag(event);
 				return;
 			}
+			drag.samples.push({ x: event.clientX, time: event.timeStamp });
+			if (drag.samples.length > 8) {
+				drag.samples.shift();
+			}
 
 			const horizontal = event.clientX - drag.x;
 			if (!drag.started) {
 				const vertical = Math.abs(event.clientY - drag.y);
-				if (vertical >= dragThreshold && vertical > Math.abs(horizontal)) {
+				if (vertical >= dragThreshold * 2 && vertical > Math.abs(horizontal) * 1.5) {
 					suppressClick = true;
 					finishDrag(event);
 					return;
@@ -65,12 +98,19 @@
 				}
 				drag.started = true;
 				viewport.classList.add('wp-carousel__viewport--dragging');
+				drag.start = startSwipe();
 				viewport.setPointerCapture(event.pointerId);
 			}
+			if (Math.abs(horizontal) >= dragThreshold) {
+				drag.horizontal = horizontal;
+			}
 			event.preventDefault();
-			const pages = swipePages(drag.startLeft);
-			const position = (drag.startLeft - horizontal) * pages.direction;
-			viewport.scrollLeft = Math.max(pages.previous, Math.min(pages.next, position)) * pages.direction;
+			const pages = swipePages(drag.start.anchor);
+			const origin = drag.start.left * pages.direction;
+			const lower = Math.min(pages.previous, origin);
+			const upper = Math.max(pages.next, origin);
+			const position = origin - horizontal * pages.direction;
+			viewport.scrollLeft = Math.max(lower, Math.min(upper, position)) * pages.direction;
 		}
 
 		viewport.addEventListener('pointerdown', function (event) {
@@ -87,7 +127,8 @@
 				mouse,
 				x: event.clientX,
 				y: event.clientY,
-				startLeft: viewport.scrollLeft,
+				horizontal: 0,
+				samples: [{ x: event.clientX, time: event.timeStamp }],
 				started: false,
 				listeners: new AbortController(),
 			};
@@ -144,6 +185,7 @@
 		let stride = 0;
 		let pagePositions = [0];
 		let activeDot;
+		let swipeMotion;
 
 		function direction() {
 			return window.getComputedStyle(viewport).direction === 'rtl' ? -1 : 1;
@@ -157,7 +199,59 @@
 			return viewport.scrollLeft * direction();
 		}
 
+		function navigationPosition() {
+			return swipeMotion ? swipeMotion.target : scrollPosition();
+		}
+
+		function stopSwipeMotion() {
+			if (swipeMotion) {
+				window.cancelAnimationFrame(swipeMotion.frame);
+				swipeMotion = undefined;
+				viewport.classList.remove('wp-carousel__viewport--settling');
+			}
+		}
+
+		function startSwipe() {
+			const anchor = navigationPosition();
+			const left = viewport.scrollLeft;
+			stopSwipeMotion();
+			viewport.scrollTo({ left, behavior: 'instant' });
+			return { anchor, left };
+		}
+
+		function settleSwipe(position, speed = 0) {
+			const target = Math.max(0, Math.min(scrollRange(), position));
+			const sign = direction();
+			const from = viewport.scrollLeft * sign;
+			if (reduceMotion.matches || Math.abs(from - target) <= edgeTolerance) {
+				viewport.scrollLeft = target * sign;
+				stopSwipeMotion();
+				return;
+			}
+			if (swipeMotion) {
+				window.cancelAnimationFrame(swipeMotion.frame);
+			}
+			viewport.classList.add('wp-carousel__viewport--settling');
+			const duration = Math.max(minimumSettleDuration, settleDuration - Math.max(0, speed - 0.4) * 65);
+			const started = window.performance.now();
+			function moveFrame(time) {
+				const progress = reduceMotion.matches ? 1 : Math.max(0, Math.min(1, (time - started) / duration));
+				const remaining = (1 - progress) ** 3;
+				viewport.scrollLeft = (target + (from - target) * remaining) * sign;
+				if (progress === 1) {
+					stopSwipeMotion();
+				} else {
+					swipeMotion.frame = window.requestAnimationFrame(moveFrame);
+				}
+			}
+			swipeMotion = { target, frame: window.requestAnimationFrame(moveFrame) };
+		}
+
 		function scrollTo(position) {
+			if (swipeMotion) {
+				settleSwipe(position);
+				return;
+			}
 			const destination = Math.max(0, Math.min(scrollRange(), position));
 			viewport.scrollTo({ left: destination * direction(), behavior: reduceMotion.matches ? 'auto' : 'smooth' });
 		}
@@ -172,9 +266,9 @@
 			return pagePositions.length - 1;
 		}
 
-		function swipePages(startLeft) {
+		function swipePages(position) {
 			const sign = direction();
-			const page = nearestPage(startLeft * sign);
+			const page = nearestPage(position);
 			return {
 				direction: sign,
 				previous: pagePositions[Math.max(0, page - 1)],
@@ -252,16 +346,20 @@
 					page === count - 1 ? range : page * pageSize * stride
 				);
 			}
+			if (swipeMotion && !pagePositions.some(position => Math.abs(position - swipeMotion.target) <= edgeTolerance)) {
+				stopSwipeMotion();
+			}
 			updateDots();
 			updateControls();
 		}
 
 		if (supportsSwipe) {
-			enableSwipe(viewport, swipePages, scrollTo);
+			enableSwipe(viewport, startSwipe, swipePages, settleSwipe);
+			viewport.addEventListener('wheel', stopSwipeMotion, { passive: true });
 		}
 
 		previous.addEventListener('click', function () {
-			const position = scrollPosition() - edgeTolerance;
+			const position = navigationPosition() - edgeTolerance;
 			for (let page = pagePositions.length - 1; page >= 0; page -= 1) {
 				if (pagePositions[page] < position) {
 					scrollTo(pagePositions[page]);
@@ -270,7 +368,7 @@
 			}
 		});
 		next.addEventListener('click', function () {
-			const position = scrollPosition() + edgeTolerance;
+			const position = navigationPosition() + edgeTolerance;
 			const target = pagePositions.find(page => page > position);
 			if (target !== undefined) {
 				scrollTo(target);
@@ -283,10 +381,10 @@
 
 			switch (event.key) {
 				case 'ArrowLeft':
-					scrollTo(scrollPosition() - direction() * stride);
+					scrollTo(navigationPosition() - direction() * stride);
 					break;
 				case 'ArrowRight':
-					scrollTo(scrollPosition() + direction() * stride);
+					scrollTo(navigationPosition() + direction() * stride);
 					break;
 				case 'Home':
 					scrollTo(0);

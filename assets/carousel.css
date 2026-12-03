@@ -52,8 +52,12 @@
 	cursor: grab;
 }
 
-.wp-carousel__viewport--dragging {
+.wp-carousel__viewport--dragging,
+.wp-carousel__viewport--settling {
 	scroll-snap-type: none;
+}
+
+.wp-carousel__viewport--dragging {
 	user-select: none;
 }
 
