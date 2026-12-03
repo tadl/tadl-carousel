@@ -3,6 +3,98 @@
 
 	const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 	const edgeTolerance = 1;
+	const dragThreshold = 6;
+
+	function enableMouseDrag(viewport, snapAfterDrag) {
+		let drag;
+		let suppressClick = false;
+
+		function finishDrag(event) {
+			if (!drag || (event.pointerId !== undefined && event.pointerId !== drag.pointerId)) {
+				return;
+			}
+			const finished = drag;
+			drag = undefined;
+			finished.listeners.abort();
+			if (!finished.started) {
+				return;
+			}
+
+			const endLeft = viewport.scrollLeft;
+			viewport.classList.remove('wp-carousel__viewport--dragging');
+			if (viewport.hasPointerCapture(finished.pointerId)) {
+				viewport.releasePointerCapture(finished.pointerId);
+			}
+			suppressClick = true;
+			snapAfterDrag(finished.startLeft, endLeft);
+		}
+
+		function moveDrag(event) {
+			if (!drag || event.pointerId !== drag.pointerId) {
+				return;
+			}
+			if ((event.buttons & 1) === 0) {
+				finishDrag(event);
+				return;
+			}
+
+			const horizontal = event.clientX - drag.x;
+			if (!drag.started) {
+				const vertical = Math.abs(event.clientY - drag.y);
+				if (vertical >= dragThreshold && vertical > Math.abs(horizontal)) {
+					suppressClick = true;
+					finishDrag(event);
+					return;
+				}
+				if (Math.abs(horizontal) < dragThreshold || Math.abs(horizontal) <= vertical) {
+					return;
+				}
+				drag.started = true;
+				viewport.classList.add('wp-carousel__viewport--dragging');
+				viewport.setPointerCapture(event.pointerId);
+			}
+			event.preventDefault();
+			viewport.scrollLeft = drag.startLeft - horizontal;
+		}
+
+		viewport.addEventListener('pointerdown', function (event) {
+			suppressClick = false;
+			if (drag || event.pointerType !== 'mouse' || !event.isPrimary || event.button !== 0 ||
+				event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+				!viewport.classList.contains('wp-carousel__viewport--draggable')) {
+				return;
+			}
+			drag = {
+				pointerId: event.pointerId,
+				x: event.clientX,
+				y: event.clientY,
+				startLeft: viewport.scrollLeft,
+				started: false,
+				listeners: new AbortController(),
+			};
+			const options = { signal: drag.listeners.signal };
+			window.addEventListener('pointermove', moveDrag, options);
+			window.addEventListener('pointerup', finishDrag, options);
+			window.addEventListener('pointercancel', finishDrag, options);
+			window.addEventListener('blur', finishDrag, options);
+			viewport.addEventListener('lostpointercapture', finishDrag, options);
+		});
+
+		// Link and image dragging would take over the pointer before the carousel can scroll.
+		viewport.addEventListener('dragstart', function (event) {
+			if (viewport.classList.contains('wp-carousel__viewport--draggable') &&
+				event.target instanceof Element && event.target.closest('.wp-carousel__link')) {
+				event.preventDefault();
+			}
+		});
+		viewport.addEventListener('click', function (event) {
+			if (suppressClick && event.detail !== 0) {
+				suppressClick = false;
+				event.preventDefault();
+				event.stopImmediatePropagation();
+			}
+		}, true);
+	}
 
 	function initializeCarousel(carousel) {
 		const viewport = carousel.querySelector('.wp-carousel__viewport');
@@ -20,6 +112,8 @@
 			return;
 		}
 
+		const supportsMouseDrag = 'PointerEvent' in window && 'AbortController' in window &&
+			typeof viewport.setPointerCapture === 'function';
 		let stride = 0;
 		let pagePositions = [0];
 		let activeDot;
@@ -108,6 +202,7 @@
 			next.hidden = arrowsHidden;
 			stride = Math.abs(items[1].getBoundingClientRect().left - items[0].getBoundingClientRect().left);
 			const range = scrollRange();
+			viewport.classList.toggle('wp-carousel__viewport--draggable', supportsMouseDrag && range > edgeTolerance);
 			if (range <= edgeTolerance || stride === 0) {
 				pagePositions = [0];
 			} else {
@@ -119,6 +214,22 @@
 			}
 			updateDots();
 			updateControls();
+		}
+
+		if (supportsMouseDrag) {
+			enableMouseDrag(viewport, function (startLeft, endLeft) {
+				if (stride === 0) {
+					return;
+				}
+				const sign = direction();
+				const start = startLeft * sign;
+				const end = endLeft * sign;
+				let card = Math.round(end / stride);
+				if (card === Math.round(start / stride) && Math.abs(end - start) > edgeTolerance) {
+					card += Math.sign(end - start);
+				}
+				scrollTo(card * stride);
+			});
 		}
 
 		previous.addEventListener('click', function () {

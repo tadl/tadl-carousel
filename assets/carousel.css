@@ -38,6 +38,29 @@
 	scroll-snap-type: inline mandatory;
 }
 
+.wp-carousel__viewport--draggable {
+	scrollbar-width: none;
+}
+
+.wp-carousel__viewport--draggable::-webkit-scrollbar {
+	display: none;
+}
+
+.wp-carousel__viewport--draggable,
+.wp-carousel__viewport--draggable .wp-carousel__link {
+	cursor: grab;
+}
+
+.wp-carousel__viewport--dragging {
+	scroll-snap-type: none;
+	user-select: none;
+}
+
+.wp-carousel__viewport--dragging,
+.wp-carousel__viewport--dragging .wp-carousel__link {
+	cursor: grabbing;
+}
+
 .wp-carousel .wp-carousel__list {
 	--wp-carousel-gap: .75rem;
 	--wp-carousel-columns: var(--wp-carousel-visible, 5);
