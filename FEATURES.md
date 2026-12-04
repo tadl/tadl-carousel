@@ -1,6 +1,6 @@
 # WP Carousel features
 
-- **Reusable carousels.** Manage each carousel under **Carousels** and embed it on any number of pages with `[wp_carousel id="123"]`.
+- **Reusable carousels.** Manage each carousel under **Carousels** and embed it on any number of pages with a shortcode such as `[wp_carousel id="123" title="New Books"]`.
 - **Public TADL Lists sources.** Paste a list page, feed or slider URL. Cover links open the catalog record. **View all** opens the catalog list when available or the public TADL Lists page.
 - **Appearance presets.** Choose Default, KCL or SBBDL for each carousel. The library presets reproduce the familiar headings, framed covers and centered Previous/Next buttons. Appearance and navigation are separate settings.
 - **Swipe and responsive navigation.** Choose side arrows, Previous/Next below the covers, page dots, dots with Previous/Next, or scroll only. The number of visible covers adjusts to the available space. Swipe, trackpad scrolling and keyboard access work with every layout. The covers remain scrollable without JavaScript. Motion follows the visitor's browser preference.

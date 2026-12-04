@@ -2,7 +2,7 @@
 Requires at least: 6.4
 Requires PHP: 7.4
 Tested up to: 7.1.5
-Stable tag: 0.3.2
+Stable tag: 0.3.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -13,6 +13,9 @@ Display book covers from TADL Lists in responsive WordPress carousels.
 For setup and instructions, visit https://wordpress.tools.tadl.org/plugins/wp-carousel.
 
 == Changelog ==
+
+= 0.3.3 =
+* Include the carousel name as an optional title in copied shortcodes to help identify embeds in the editor.
 
 = 0.3.2 =
 * Return to All Carousels after the first successful save so the shortcode is ready to copy.

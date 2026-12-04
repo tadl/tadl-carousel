@@ -106,7 +106,7 @@ final class WP_Carousel_Admin {
 			<tr>
 				<th scope="row"><label for="wp-carousel-shortcode"><?php esc_html_e( 'Shortcode', 'wp-carousel' ); ?></label></th>
 				<td>
-					<input id="wp-carousel-shortcode" class="regular-text code" type="text" readonly value="<?php echo esc_attr( self::shortcode_text( $post->ID ) ); ?>" aria-describedby="wp-carousel-shortcode-help">
+					<input id="wp-carousel-shortcode" class="large-text code" type="text" readonly value="<?php echo htmlspecialchars( self::shortcode_text( $post->ID ), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', true ); ?>" aria-describedby="wp-carousel-shortcode-help">
 					<p class="description" id="wp-carousel-shortcode-help"><?php esc_html_e( 'Publish this carousel, then paste the shortcode into a page, post or Shortcode block.', 'wp-carousel' ); ?></p>
 				</td>
 			</tr>
@@ -188,7 +188,26 @@ final class WP_Carousel_Admin {
 	}
 
 	private static function shortcode_text( int $id ): string {
-		return sprintf( '[wp_carousel id="%d"]', $id );
+		$title = get_post_field( 'post_title', $id, 'raw' );
+		$title = wp_strip_all_tags( html_entity_decode( $title, ENT_QUOTES | ENT_HTML5, 'UTF-8' ), true );
+		if ( '' === $title ) {
+			return sprintf( '[wp_carousel id="%d"]', $id );
+		}
+
+		// Quote shortcode delimiters. The admin HTML must escape these entities again.
+		$title = strtr(
+			$title,
+			array(
+				'"'  => '&quot;',
+				'['  => '&#91;',
+				']'  => '&#93;',
+				'<'  => '&lt;',
+				'>'  => '&gt;',
+				'\\' => '&#92;',
+			)
+		);
+
+		return sprintf( '[wp_carousel id="%d" title="%s"]', $id, $title );
 	}
 
 	public static function columns( array $columns ): array {
@@ -201,7 +220,7 @@ final class WP_Carousel_Admin {
 
 	public static function column( string $column, int $id ): void {
 		if ( 'wp_carousel_shortcode' === $column ) {
-			echo '<code>' . esc_html( self::shortcode_text( $id ) ) . '</code>';
+			echo '<code>' . htmlspecialchars( self::shortcode_text( $id ), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', true ) . '</code>';
 		}
 	}
 
