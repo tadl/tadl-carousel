@@ -115,6 +115,10 @@ final class WP_Carousel_Admin {
 	}
 
 	private static function can_save( int $id ): bool {
+		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+			return false;
+		}
+
 		$nonce = $_POST[ self::SAVE_NONCE ] ?? '';
 		return $id > 0 && is_string( $nonce ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $nonce ) ), 'wp_carousel_save_' . $id )
 			&& current_user_can( 'edit_post', $id ) && ! wp_is_post_autosave( $id ) && ! wp_is_post_revision( $id );
@@ -158,7 +162,29 @@ final class WP_Carousel_Admin {
 			);
 			return;
 		}
-		update_post_meta( $id, WP_Carousel::META_KEY, wp_slash( $settings ) );
+
+		// A failed first attempt can leave a draft without saved carousel settings.
+		$first_save = '' === WP_Carousel::settings( $id )['source'];
+		$saved      = update_post_meta( $id, WP_Carousel::META_KEY, wp_slash( $settings ) );
+		if ( $first_save && $saved ) {
+			add_filter(
+				'redirect_post_location',
+				static function ( $location, $post_id ) use ( $id ) {
+					if ( $id !== $post_id ) {
+						return $location;
+					}
+					return add_query_arg(
+						array(
+							'post_type'  => WP_Carousel::POST_TYPE,
+							self::RESULT => 'saved',
+						),
+						admin_url( 'edit.php' )
+					);
+				},
+				10,
+				2
+			);
+		}
 	}
 
 	private static function shortcode_text( int $id ): string {
@@ -231,13 +257,14 @@ final class WP_Carousel_Admin {
 			return;
 		}
 		$messages = array(
+			'saved'     => __( 'Carousel saved.', 'wp-carousel' ),
 			'invalid'   => __( 'Enter a valid lists.tadl.org URL to save carousel settings.', 'wp-carousel' ),
 			'refreshed' => __( 'The list cache was refreshed.', 'wp-carousel' ),
 			'stale'     => __( 'The refresh failed. The carousel is using its last successful list.', 'wp-carousel' ),
 			'error'     => __( 'The list could not be loaded. Check the saved URL and try again.', 'wp-carousel' ),
 		);
 		if ( isset( $messages[ $result ] ) ) {
-			$class = 'refreshed' === $result ? 'notice-success' : 'notice-warning';
+			$class = in_array( $result, array( 'saved', 'refreshed' ), true ) ? 'notice-success' : 'notice-warning';
 			echo '<div class="notice ' . esc_attr( $class ) . ' is-dismissible"><p>' . esc_html( $messages[ $result ] ) . '</p></div>';
 		}
 	}
