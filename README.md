@@ -23,7 +23,7 @@ The two library presets accept `--wp-carousel-header-background` and `--wp-carou
 
 ## Development
 
-Requires WordPress 6.4 and PHP 7.4 or newer. The catalog uses `tadl-wordpress.json` to build the ZIP. Install that ZIP into a local WordPress fixture for verification.
+Requires WordPress 6.5 and PHP 7.4 or newer. Activate WP Site Versions before testing WP Carousel. The catalog uses `tadl-wordpress.json` to build the ZIP. Install that ZIP into a local WordPress fixture for verification.
 
 The plugin ships a local SwiperJS bundle. To rebuild it with the pinned dependencies, run `npm ci --ignore-scripts` and `npm run build:swiper`. [SwiperJS documentation](https://swiperjs.com/swiper-api)
 

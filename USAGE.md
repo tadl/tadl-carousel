@@ -2,6 +2,8 @@
 
 ## Install
 
+Install and activate WP Site Versions before installing or updating WP Carousel. [WP Site Versions downloads](https://wordpress.tools.tadl.org/plugins/wp-site-versions)
+
 Download the ZIP and upload it under **Plugins → Add New Plugin → Upload Plugin**. Activate **WP Carousel**. Use **Dashboard → Updates** to check for new releases. [WP Carousel downloads](https://wordpress.tools.tadl.org/plugins/wp-carousel)
 
 ## Create and embed a carousel
