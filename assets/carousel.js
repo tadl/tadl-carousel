@@ -14,6 +14,7 @@
 		const navigation = carousel.dataset.navigation;
 		const showArrows = navigation !== 'none' && navigation !== 'dots';
 		const dots = carousel.querySelector('.wp-carousel__dots');
+		const status = carousel.querySelector('.wp-carousel__status');
 		if (typeof Swiper !== 'function' || !list || !previous || !next || list.children.length < 2) {
 			return;
 		}
@@ -64,6 +65,8 @@
 		});
 
 		let activeDot;
+		let lastPage;
+		let lastPageCount;
 		let updateQueued = false;
 		let swipeStartPage;
 		let swipeDirection;
@@ -91,6 +94,9 @@
 				dots.appendChild(button);
 			}
 			while (dots.childElementCount > dotCount) {
+				if (document.activeElement === dots.lastElementChild) {
+					viewport.focus({ preventScroll: true });
+				}
 				dots.lastElementChild.remove();
 			}
 			dots.hidden = dotCount === 0;
@@ -117,11 +123,21 @@
 			const count = swiper.snapGrid.length;
 			const page = swiper.snapIndex;
 			const arrowsHidden = !showArrows || count <= 1;
+			if (arrowsHidden && [previous, next].includes(document.activeElement)) {
+				viewport.focus({ preventScroll: true });
+			}
 			previous.hidden = arrowsHidden;
 			next.hidden = arrowsHidden;
 			previous.setAttribute('aria-disabled', String(page <= 0));
 			next.setAttribute('aria-disabled', String(page >= count - 1));
 			updateDots(count, page);
+			if (status && lastPage !== undefined && (page !== lastPage || count !== lastPageCount)) {
+				status.textContent = status.dataset.pageStatus
+					.replace('%1$d', String(page + 1))
+					.replace('%2$d', String(count));
+			}
+			lastPage = page;
+			lastPageCount = count;
 		}
 
 		function scheduleControls() {
@@ -222,8 +238,8 @@
 			}
 			event.preventDefault();
 		});
-		viewport.addEventListener('focusin', function (event) {
-			const item = event.target.closest('.wp-carousel__item');
+		function revealCover(element) {
+			const item = element.closest('.wp-carousel__item');
 			const index = swiper.slides.indexOf(item);
 			if (index < 0) {
 				return;
@@ -234,6 +250,9 @@
 			if (slideStart < pageStart - edgeTolerance || slideEnd > pageStart + swiper.size + edgeTolerance) {
 				goToPage(Math.floor(index / swiper.params.slidesPerGroup), 0);
 			}
+		}
+		viewport.addEventListener('focusin', function (event) {
+			revealCover(event.target);
 		});
 		viewport.addEventListener('dragstart', function (event) {
 			if (!swiper.isLocked && event.target instanceof Element && event.target.closest('.wp-carousel__link')) {
@@ -269,6 +288,9 @@
 			swiper.params.slidesPerView = columns;
 			swiper.params.slidesPerGroup = columns;
 			swiper.update();
+			if (viewport.contains(document.activeElement)) {
+				revealCover(document.activeElement);
+			}
 			updateControls();
 		}
 

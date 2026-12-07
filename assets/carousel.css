@@ -15,9 +15,13 @@
 
 .wp-carousel .wp-carousel__title {
 	margin: 0;
+	overflow-wrap: anywhere;
 }
 
 .wp-carousel__view-all {
+	display: inline-flex;
+	align-items: center;
+	min-block-size: 24px;
 	text-decoration: underline;
 	text-underline-offset: .15em;
 }
@@ -40,13 +44,24 @@
 
 /* Keep the native track scrollable while Swiper loads without flashing its scrollbar. */
 @media (scripting: enabled) {
-	.wp-carousel__viewport {
+	.wp-carousel:not([data-navigation="none"]) .wp-carousel__viewport {
 		scrollbar-width: none;
 	}
 
-	.wp-carousel__viewport::-webkit-scrollbar {
+	.wp-carousel:not([data-navigation="none"]) .wp-carousel__viewport::-webkit-scrollbar {
 		display: none;
 	}
+}
+
+.wp-carousel__status,
+.wp-carousel__screen-reader-text {
+	position: absolute;
+	inline-size: 1px;
+	block-size: 1px;
+	margin: -1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 .wp-carousel__viewport--swiper {
@@ -298,6 +313,11 @@
 .wp-carousel :is(.wp-carousel__viewport, .wp-carousel__link, .wp-carousel__view-all, .wp-carousel__prev, .wp-carousel__next, .wp-carousel__dot):focus-visible {
 	outline: 2px solid currentColor;
 	outline-offset: 2px;
+}
+
+.wp-carousel .wp-carousel__link:focus-visible {
+	/* Keep the focus ring inside the clipped scrolling viewport. */
+	outline-offset: -2px;
 }
 
 .wp-carousel:is([data-appearance="kcl"], [data-appearance="sbbdl"]) .wp-carousel__header {

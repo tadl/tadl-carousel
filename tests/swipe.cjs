@@ -18,17 +18,19 @@ const cards = Array.from({ length: 10 }, (_, index) => `
 		</a>
 	</li>`);
 
-async function load(page, direction, enhanced = true, count = cards.length) {
+async function load(page, direction, enhanced = true, count = cards.length, navigation = 'both') {
 	await page.setContent(`
 		<meta name="viewport" content="width=device-width, initial-scale=1">
 		<style>${css}</style>
 		<main dir="${direction}">
-			<section class="wp-carousel" data-appearance="sbbdl" data-navigation="both" style="--wp-carousel-visible: 4">
+			<section class="wp-carousel" data-appearance="sbbdl" data-navigation="${navigation}" style="--wp-carousel-visible: 4">
 				<div class="wp-carousel__body">
+					${navigation === 'none' ? '' : `
+						<button class="wp-carousel__prev" hidden>Previous</button>
+						<button class="wp-carousel__next" hidden>Next</button>
+						<div class="wp-carousel__dots" data-page-label="Go to page %d" hidden></div>
+						<div class="wp-carousel__status" role="status" data-page-status="Page %1$d of %2$d"></div>`}
 					<div class="wp-carousel__viewport" tabindex="0"><ul class="wp-carousel__list">${cards.slice(0, count).join('')}</ul></div>
-					<button class="wp-carousel__prev" hidden>Previous</button>
-					<button class="wp-carousel__next" hidden>Next</button>
-					<div class="wp-carousel__dots" data-page-label="Go to page %d" hidden></div>
 				</div>
 			</section>
 		</main>`);
@@ -192,6 +194,46 @@ async function checkNativeTrack(browser, javaScriptEnabled) {
 			assert.notEqual(css.scrollbar, 'none', 'The native scrollbar should be available with JavaScript disabled.');
 		}
 		assert.equal(css.canScroll, true);
+		if (javaScriptEnabled) {
+			const native = await load(page, 'ltr', false, cards.length, 'none');
+			assert.notEqual(await native.evaluate(el => getComputedStyle(el).scrollbarWidth), 'none');
+		}
+	} finally {
+		await page.close();
+	}
+}
+
+async function checkKeyboard(browser) {
+	const page = await browser.newPage({ viewport: { width: 1100, height: 700 }, reducedMotion: 'reduce' });
+	const tab = process.platform === 'darwin' && browser.browserType() === webkit ? 'Alt+Tab' : 'Tab';
+	try {
+		page.setDefaultTimeout(8000);
+		const viewport = await load(page, 'ltr');
+		const next = page.getByRole('button', { name: 'Next', exact: true });
+		await next.focus();
+		await page.keyboard.press('Enter');
+		await expectPage(page, 1);
+		assert.equal(await page.getByRole('status').textContent(), 'Page 2 of 3');
+		assert.equal(await next.evaluate(button => button === document.activeElement), true);
+
+		await viewport.focus();
+		await page.keyboard.press(tab);
+		assert.equal(await page.locator(':focus').getAttribute('href'), '#book-0');
+		await expectPage(page, 0);
+		for (let index = 1; index <= 4; index += 1) {
+			await page.keyboard.press(tab);
+			assert.equal(await page.locator(':focus').getAttribute('href'), '#book-' + index);
+		}
+		await expectPage(page, 1);
+		assert.equal(await page.locator(':focus').evaluate(link => getComputedStyle(link).outlineOffset), '-2px');
+		await page.setViewportSize({ width: 320, height: 700 });
+		await page.waitForFunction(selector => {
+			const viewport = document.querySelector(selector);
+			const cover = document.activeElement.getBoundingClientRect();
+			const bounds = viewport.getBoundingClientRect();
+			return viewport.swiper.params.slidesPerGroup === 1 && cover.left >= bounds.left - 1 && cover.right <= bounds.right + 1;
+		}, viewportSelector);
+		assert.equal(await page.locator(':focus').getAttribute('href'), '#book-4');
 	} finally {
 		await page.close();
 	}
@@ -207,7 +249,8 @@ async function checkNativeTrack(browser, javaScriptEnabled) {
 			await checkFastReverseSwipes(browser, 'rtl');
 			await checkNativeTrack(browser, true);
 			await checkNativeTrack(browser, false);
-			console.log(engine.name() + ' passed full-page and rapid reverse mouse swipes, book links and scrollbar fallback.');
+			await checkKeyboard(browser);
+			console.log(engine.name() + ' passed full-page and rapid reverse mouse swipes, book links, scrollbar fallback, keyboard focus and paging status.');
 			if (engine === chromium) {
 				await checkTouchSwipe(browser);
 				console.log('Chromium passed full-page touch swipe and cover tap.');

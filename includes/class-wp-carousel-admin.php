@@ -40,13 +40,14 @@ final class WP_Carousel_Admin {
 
 	public static function metabox( WP_Post $post ): void {
 		$settings = WP_Carousel::settings( $post->ID );
+		$invalid  = 'invalid' === ( $_GET[ self::RESULT ] ?? '' );
 		wp_nonce_field( 'wp_carousel_save_' . $post->ID, self::SAVE_NONCE );
 		?>
 		<table class="form-table" role="presentation">
 			<tr>
 				<th scope="row"><label for="wp-carousel-source"><?php esc_html_e( 'Lists URL', 'wp-carousel' ); ?></label></th>
 				<td>
-					<input id="wp-carousel-source" name="wp_carousel[source]" class="large-text" type="url" value="<?php echo esc_attr( $settings['source'] ); ?>" aria-describedby="wp-carousel-source-help">
+					<input id="wp-carousel-source" name="wp_carousel[source]" class="large-text" type="url" value="<?php echo esc_attr( $settings['source'] ); ?>" aria-describedby="wp-carousel-source-help<?php echo $invalid ? ' wp-carousel-source-error' : ''; ?>" <?php echo $invalid ? 'aria-invalid="true"' : ''; ?>>
 					<p class="description" id="wp-carousel-source-help"><?php esc_html_e( 'Paste a public list, JSON feed or slider URL from lists.tadl.org.', 'wp-carousel' ); ?></p>
 				</td>
 			</tr>
@@ -83,7 +84,7 @@ final class WP_Carousel_Admin {
 							<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $settings['navigation'], $value ); ?>><?php echo esc_html( $label ); ?></option>
 						<?php endforeach; ?>
 					</select>
-					<p class="description" id="wp-carousel-navigation-help"><?php esc_html_e( 'Visitors can swipe through covers with any option.', 'wp-carousel' ); ?></p>
+					<p class="description" id="wp-carousel-navigation-help"><?php esc_html_e( 'Scroll only uses the browser’s native scrolling. All other options also provide page controls.', 'wp-carousel' ); ?></p>
 				</td>
 			</tr>
 			<tr>
@@ -98,8 +99,8 @@ final class WP_Carousel_Admin {
 					<th scope="row"><?php esc_html_e( 'List cache', 'wp-carousel' ); ?></th>
 					<td>
 						<p><?php echo esc_html( self::cache_summary( WP_Carousel_Lists::cached( $settings['source'] ) ) ); ?></p>
-						<button type="submit" class="button" form="wp-carousel-refresh-form"><?php esc_html_e( 'Refresh list', 'wp-carousel' ); ?></button>
-						<p class="description"><?php esc_html_e( 'Refresh uses the saved URL. Save your edits first.', 'wp-carousel' ); ?></p>
+						<button type="submit" class="button" form="wp-carousel-refresh-form" aria-describedby="wp-carousel-refresh-help"><?php esc_html_e( 'Refresh list', 'wp-carousel' ); ?></button>
+						<p class="description" id="wp-carousel-refresh-help"><?php esc_html_e( 'Refresh uses the saved URL. Save your edits first.', 'wp-carousel' ); ?></p>
 					</td>
 				</tr>
 			<?php endif; ?>
@@ -277,11 +278,14 @@ final class WP_Carousel_Admin {
 		}
 		$messages = array(
 			'saved'     => __( 'Carousel saved.', 'wp-carousel' ),
-			'invalid'   => __( 'Enter a valid lists.tadl.org URL to save carousel settings.', 'wp-carousel' ),
 			'refreshed' => __( 'The list cache was refreshed.', 'wp-carousel' ),
 			'stale'     => __( 'The refresh failed. The carousel is using its last successful list.', 'wp-carousel' ),
 			'error'     => __( 'The list could not be loaded. Check the saved URL and try again.', 'wp-carousel' ),
 		);
+		if ( 'invalid' === $result ) {
+			echo '<div class="notice notice-error"><p><a id="wp-carousel-source-error" href="#wp-carousel-source">' . esc_html__( 'Enter a valid lists.tadl.org URL to save carousel settings.', 'wp-carousel' ) . '</a></p></div>';
+			return;
+		}
 		if ( isset( $messages[ $result ] ) ) {
 			$class = in_array( $result, array( 'saved', 'refreshed' ), true ) ? 'notice-success' : 'notice-warning';
 			echo '<div class="notice ' . esc_attr( $class ) . ' is-dismissible"><p>' . esc_html( $messages[ $result ] ) . '</p></div>';
