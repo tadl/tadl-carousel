@@ -193,6 +193,10 @@ final class WP_Carousel {
 		$appearance   = self::appearance( $settings['appearance'] );
 		$themed       = 'default' !== $appearance;
 		$text_buttons = $themed && in_array( $navigation, array( 'bottom', 'both' ), true );
+		$previous     = __( 'Prev', 'wp-carousel' );
+		$next         = __( 'Next', 'wp-carousel' );
+		/* translators: %s: The visible Prev or Next button label. */
+		$button_name  = __( '%s books', 'wp-carousel' );
 		$region_label = '' !== $heading ? $heading : $feed['name'];
 		if ( '' === $region_label ) {
 			$region_label = __( 'Books', 'wp-carousel' );
@@ -226,14 +230,14 @@ final class WP_Carousel {
 			<?php if ( $items ) : ?>
 				<div class="wp-carousel__body">
 					<?php if ( 'none' !== $navigation ) : ?>
-						<button class="wp-carousel__prev" type="button" hidden aria-controls="<?php echo esc_attr( $id ); ?>" aria-label="<?php esc_attr_e( 'Previous books', 'wp-carousel' ); ?>">
+						<button class="wp-carousel__prev" type="button" hidden aria-controls="<?php echo esc_attr( $id ); ?>" aria-label="<?php echo esc_attr( $text_buttons ? sprintf( $button_name, $previous ) : __( 'Previous books', 'wp-carousel' ) ); ?>">
 							<?php if ( $text_buttons ) : ?>
-								<span class="wp-carousel__control-label" aria-hidden="true"><?php esc_html_e( 'Previous books', 'wp-carousel' ); ?></span>
+								<span class="wp-carousel__control-label"><span aria-hidden="true">&lt;</span> <?php echo esc_html( $previous ); ?></span>
 							<?php endif; ?>
 						</button>
-						<button class="wp-carousel__next" type="button" hidden aria-controls="<?php echo esc_attr( $id ); ?>" aria-label="<?php esc_attr_e( 'Next books', 'wp-carousel' ); ?>">
+						<button class="wp-carousel__next" type="button" hidden aria-controls="<?php echo esc_attr( $id ); ?>" aria-label="<?php echo esc_attr( $text_buttons ? sprintf( $button_name, $next ) : __( 'Next books', 'wp-carousel' ) ); ?>">
 							<?php if ( $text_buttons ) : ?>
-								<span class="wp-carousel__control-label" aria-hidden="true"><?php esc_html_e( 'Next books', 'wp-carousel' ); ?></span>
+								<span class="wp-carousel__control-label"><?php echo esc_html( $next ); ?> <span aria-hidden="true">&gt;</span></span>
 							<?php endif; ?>
 						</button>
 						<?php if ( in_array( $navigation, array( 'dots', 'both' ), true ) ) : ?>
