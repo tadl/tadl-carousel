@@ -1,10 +1,12 @@
-# WP Carousel user guide
+# TADL Carousel user guide
 
 ## Install
 
-Install and activate WP Site Versions before installing or updating WP Carousel. [WP Site Versions downloads](https://wordpress.tools.tadl.org/plugins/wp-site-versions)
+Install and activate TADL Site Versions before installing or updating TADL Carousel. [TADL Site Versions downloads](https://wordpress.tools.tadl.org/plugins/tadl-site-versions)
 
-Download the ZIP and upload it under **Plugins → Add New Plugin → Upload Plugin**. Activate **WP Carousel**. Use **Dashboard → Updates** to check for new releases. [WP Carousel downloads](https://wordpress.tools.tadl.org/plugins/wp-carousel)
+Download the ZIP and upload it under **Plugins → Add New Plugin → Upload Plugin**. Activate **TADL Carousel**. Use **Dashboard → Updates** to check for new releases. [TADL Carousel downloads](https://wordpress.tools.tadl.org/plugins/tadl-carousel)
+
+If the site still runs **WP Carousel**, have its WordPress administrator back up the site and switch from `wp-carousel` to `tadl-carousel` together with TADL Site Versions. The new ZIP appears as a separate plugin. Deactivate the old copy and move its directory out of `wp-content/plugins` before activating the new copy.
 
 ## Create and embed a carousel
 
@@ -23,4 +25,4 @@ The heading defaults to level 2. To embed a carousel inside a section with a lev
 
 Lists normally refresh when a carousel is viewed and its cache expires. To check a source immediately, save the URL and click **Refresh list**. The **List cache** section shows the last successful refresh and the number of books retrieved. If the website uses page caching, clear the affected page's cache when checking an immediate change.
 
-For existing SBBDL or KCL shortcodes, follow the [migration guide](https://github.com/tadl/wp-carousel/blob/main/MIGRATION.md).
+For existing SBBDL or KCL shortcodes, follow the [migration guide](https://github.com/tadl/tadl-carousel/blob/main/MIGRATION.md).

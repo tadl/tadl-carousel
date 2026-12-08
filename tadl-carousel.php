@@ -1,21 +1,21 @@
 <?php
 /**
- * Plugin Name:       WP Carousel
+ * Plugin Name:       TADL Carousel
  * Description:       Display book covers from TADL Lists in responsive WordPress carousels.
- * Version:           0.3.8
+ * Version:           0.3.9
  * Requires at least: 6.5
  * Requires PHP:      7.4
- * Requires Plugins:  wp-site-versions
+ * Requires Plugins:  tadl-site-versions
  * Author:            Traverse Area District Library
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       wp-carousel
- * Update URI:        https://wordpress.tools.tadl.org/plugins/wp-carousel
+ * Update URI:        https://wordpress.tools.tadl.org/plugins/tadl-carousel
  */
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WP_CAROUSEL_VERSION', '0.3.8' );
+define( 'WP_CAROUSEL_VERSION', '0.3.9' );
 define( 'WP_CAROUSEL_FILE', __FILE__ );
 
 require __DIR__ . '/includes/class-wp-carousel-lists.php';

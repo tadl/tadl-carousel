@@ -1,8 +1,8 @@
-=== WP Carousel ===
+=== TADL Carousel ===
 Requires at least: 6.5
 Requires PHP: 7.4
 Tested up to: 7.2
-Stable tag: 0.3.8
+Stable tag: 0.3.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -10,9 +10,12 @@ Display book covers from TADL Lists in responsive WordPress carousels.
 
 == Description ==
 
-For setup and instructions, visit https://wordpress.tools.tadl.org/plugins/wp-carousel.
+For setup and instructions, visit https://wordpress.tools.tadl.org/plugins/tadl-carousel.
 
 == Changelog ==
+
+= 0.3.9 =
+* Rename the plugin to TADL Carousel and adopt the `tadl-carousel` package slug.
 
 = 0.3.8 =
 * Verify compatibility with WordPress 7.2.

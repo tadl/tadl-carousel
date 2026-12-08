@@ -1,11 +1,11 @@
-# WP Carousel
+# TADL Carousel
 
 Publish reusable book-cover carousels from [TADL Lists](https://lists.tadl.org/). Each carousel has one shortcode that works in WordPress pages, posts and builder text areas that process shortcodes.
 
-- [User guide](https://github.com/tadl/wp-carousel/blob/main/USAGE.md)
-- [Features and cache behavior](https://github.com/tadl/wp-carousel/blob/main/FEATURES.md)
-- [SBBDL and KCL migration guide](https://github.com/tadl/wp-carousel/blob/main/MIGRATION.md)
-- [Release downloads](https://wordpress.tools.tadl.org/plugins/wp-carousel)
+- [User guide](https://github.com/tadl/tadl-carousel/blob/main/USAGE.md)
+- [Features and cache behavior](https://github.com/tadl/tadl-carousel/blob/main/FEATURES.md)
+- [SBBDL and KCL migration guide](https://github.com/tadl/tadl-carousel/blob/main/MIGRATION.md)
+- [Release downloads](https://wordpress.tools.tadl.org/plugins/tadl-carousel)
 
 ## Style a library preset
 
@@ -23,7 +23,7 @@ The two library presets accept `--wp-carousel-header-background` and `--wp-carou
 
 ## Development
 
-Requires WordPress 6.5 and PHP 7.4 or newer. Activate WP Site Versions before testing WP Carousel. The catalog uses `tadl-wordpress.json` to build the ZIP. Install that ZIP into a local WordPress fixture for verification.
+Requires WordPress 6.5 and PHP 7.4 or newer. Activate TADL Site Versions before testing TADL Carousel. The catalog uses `tadl-wordpress.json` to build the ZIP. Install that ZIP into a local WordPress fixture for verification.
 
 The plugin ships a local SwiperJS bundle. To rebuild it with the pinned dependencies, run `npm ci --ignore-scripts` and `npm run build:swiper`. [SwiperJS documentation](https://swiperjs.com/swiper-api)
 
