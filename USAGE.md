@@ -22,5 +22,3 @@ The heading defaults to level 2. To embed a carousel inside a section with a lev
 ## Refresh a list
 
 Lists normally refresh when a carousel is viewed and its cache expires. To check a source immediately, save the URL and click **Refresh list**. The **List cache** section shows the last successful refresh and the number of books retrieved. If the website uses page caching, clear the affected page's cache when checking an immediate change.
-
-[Replace an older theme shortcode](https://github.com/tadl/tadl-carousel/blob/main/MIGRATION.md).
