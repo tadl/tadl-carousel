@@ -10,7 +10,7 @@ Display book covers from TADL Lists in responsive WordPress carousels.
 
 == Description ==
 
-For setup and instructions, visit https://wordpress.tools.tadl.org/plugins/tadl-carousel.
+For setup and instructions, visit https://wordpress.tools.tadl.org/plugins/tadl-carousel/usage.
 
 == Changelog ==
 
@@ -24,7 +24,7 @@ For setup and instructions, visit https://wordpress.tools.tadl.org/plugins/tadl-
 * Require WP Site Versions and WordPress 6.5 or later.
 
 = 0.3.6 =
-* Shorten the KCL and SBBDL carousel controls to < Prev and Next > while naming them for assistive technology.
+* Shorten the preset carousel controls to < Prev and Next > while naming them for assistive technology.
 
 = 0.3.5 =
 * Announce page changes, preserve visible keyboard focus, label list links, and support heading levels and native scroll-only navigation.
@@ -54,7 +54,7 @@ For setup and instructions, visit https://wordpress.tools.tadl.org/plugins/tadl-
 * Hide the enhanced carousel's scrollbar and let visitors drag covers with a mouse to swipe through books.
 
 = 0.2.0 =
-* Add KCL and SBBDL appearance presets and apply matching styles to legacy shortcodes.
+* Add gold-button and blue-banner appearance presets and apply matching styles to legacy shortcodes.
 
 = 0.1.0 =
-* Add managed TADL Lists carousels, responsive controls, list and cover caching, and compatibility with the SBBDL and KCL theme shortcodes.
+* Add managed TADL Lists carousels, responsive controls, list and cover caching, and compatibility with legacy theme shortcodes.

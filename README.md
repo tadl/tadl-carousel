@@ -4,22 +4,21 @@ Publish reusable book-cover carousels from [TADL Lists](https://lists.tadl.org/)
 
 - [User guide](https://github.com/tadl/tadl-carousel/blob/main/USAGE.md)
 - [Features and cache behavior](https://github.com/tadl/tadl-carousel/blob/main/FEATURES.md)
-- [SBBDL and KCL migration guide](https://github.com/tadl/tadl-carousel/blob/main/MIGRATION.md)
 - [Release downloads](https://wordpress.tools.tadl.org/plugins/tadl-carousel)
 
-## Style a library preset
+## Style a carousel
 
-In the site's custom CSS, scope overrides to the preset. For example, this changes the SBBDL banner and cover frame.
+Wrap the shortcode block in a group with a custom CSS class, such as `featured-reading`. Use that class to change the banner and cover frame for that display.
 
 ```css
-.wp-carousel[data-appearance="sbbdl"] {
-  --wp-carousel-header-background: #004b90;
+.featured-reading .wp-carousel {
+  --wp-carousel-header-background: #1f4e79;
   --wp-carousel-header-color: #fff;
-  --wp-carousel-cover-frame: #f5f4f0;
+  --wp-carousel-cover-frame: #f5f6f8;
 }
 ```
 
-The two library presets accept `--wp-carousel-header-background` and `--wp-carousel-header-color` for the heading row, `--wp-carousel-action-background` and `--wp-carousel-action-color` for the View All link, `--wp-carousel-cover-frame` for the cover surround, and `--wp-carousel-pager-background` and `--wp-carousel-pager-color` for the Previous/Next text buttons.
+The gold-button and blue-banner presets accept `--wp-carousel-header-background` and `--wp-carousel-header-color` for the heading row, `--wp-carousel-action-background` and `--wp-carousel-action-color` for the View All link, `--wp-carousel-cover-frame` for the cover surround, and `--wp-carousel-pager-background` and `--wp-carousel-pager-color` for the Previous/Next text buttons.
 
 ## Development
 
