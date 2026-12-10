@@ -133,6 +133,16 @@ try {
 	check( $modern_feed === $calls[4] && 'Published example' === $published['items'][0]['title'], 'Read modern published list titles from the JSON feed.' );
 	check( $aspen . '/GroupedWork/' . $grouped_id . '/Home' === $published['items'][0]['url'], 'Keep valid catalog links supplied by the modern feed.' );
 	check( $aspen . '/MyAccount/MyList/999' === $published['search'], 'Read the modern catalog URL for View all.' );
+
+	$modern_key        = 'wp_carousel_list_' . hash( 'sha256', $modern );
+	$aged              = get_transient( $modern_key );
+	$aged['fetched_at'] = time() - 15 * MINUTE_IN_SECONDS;
+	$responses[ $modern_feed ]['list']['titles'][0]['title'] = 'Updated example';
+	set_transient( $modern_key, $aged, WEEK_IN_SECONDS );
+	check( 'stale' === WP_Carousel_Lists::cached( $modern )['status'] && 5 === count( $calls ), 'Reading the cache at the 15-minute freshness boundary makes no HTTP request.' );
+	$updated = WP_Carousel_Lists::get( $modern );
+	check( $modern_feed === $calls[5] && 'fresh' === $updated['status'] && 'Updated example' === $updated['items'][0]['title'], 'A normal list lookup after 15 minutes fetches the updated books.' );
+	check( WP_Carousel_Lists::cached( $modern ) === $updated, 'An automatic refresh stores the updated books and timestamp.' );
 } finally {
 	remove_filter( 'pre_http_request', $mock, PHP_INT_MAX );
 	foreach ( array( $ordered, $shuffled, $modern ) as $url ) {

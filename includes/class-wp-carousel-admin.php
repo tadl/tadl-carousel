@@ -227,7 +227,7 @@ final class WP_Carousel_Admin {
 
 	private static function cache_summary( array $feed ): string {
 		if ( ! $feed['fetched_at'] ) {
-			return __( 'No successful refresh yet.', 'wp-carousel' );
+			return __( 'No list data is currently cached. WordPress will try to fetch the list when it renders this carousel.', 'wp-carousel' );
 		}
 
 		$when    = wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $feed['fetched_at'] );

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       TADL Carousel
  * Description:       Display book covers from TADL Lists in responsive WordPress carousels.
- * Version:           0.3.9
+ * Version:           0.3.10
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Requires Plugins:  tadl-site-versions
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WP_CAROUSEL_VERSION', '0.3.9' );
+define( 'WP_CAROUSEL_VERSION', '0.3.10' );
 define( 'WP_CAROUSEL_FILE', __FILE__ );
 
 require __DIR__ . '/includes/class-wp-carousel-lists.php';
