@@ -17,6 +17,7 @@ For setup and instructions, visit https://wordpress.tools.tadl.org/plugins/tadl-
 = 0.3.11 =
 * Refresh saved lists in the background while visitors browse the previous results.
 * Prevent simultaneous downloads and cancel pending refreshes when a carousel changes source.
+* Share catalog update checks and verify downloaded ZIPs against the published SHA-256 checksum.
 
 = 0.3.10 =
 * Clarify when list data is missing from the current cache and when WordPress fetches it again.
