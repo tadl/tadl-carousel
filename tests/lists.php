@@ -94,6 +94,9 @@ $mock    = static function ( $pre, $args, $url ) use ( &$responses, &$calls, &$o
 	check( isset( $responses[ $url ] ), 'Every HTTP request must match a synthetic endpoint.' );
 	check( $args['reject_unsafe_urls'] && 0 === $args['redirection'] && true === $args['sslverify'], 'Fetch through the safe WordPress HTTP client.' );
 	$calls[] = $url;
+	if ( 1 === count( $calls ) ) {
+		check( 'error' === WP_Carousel_Lists::get( $url )['status'] && 1 === count( $calls ), 'Overlapping cold requests cannot duplicate a download.' );
+	}
 	if ( $offline && $ordered_feed === $url ) {
 		return new \WP_Error( 'synthetic_offline' );
 	}
@@ -140,10 +143,36 @@ try {
 	$responses[ $modern_feed ]['list']['titles'][0]['title'] = 'Updated example';
 	set_transient( $modern_key, $aged, WEEK_IN_SECONDS );
 	check( 'stale' === WP_Carousel_Lists::cached( $modern )['status'] && 5 === count( $calls ), 'Reading the cache at the 15-minute freshness boundary makes no HTTP request.' );
+	$served = WP_Carousel_Lists::get( $modern );
+	check( 'stale' === $served['status'] && $published['items'] === $served['items'] && 5 === count( $calls ), 'Serve the last successful list without blocking.' );
+	check( (bool) wp_next_scheduled( WP_Carousel_Lists::REFRESH_EVENT, array( $modern ) ), 'Queue the refresh.' );
+	wp_clear_scheduled_hook( WP_Carousel_Lists::REFRESH_EVENT, array( $modern ) );
+	do_action( WP_Carousel_Lists::REFRESH_EVENT, $modern );
+	do_action( WP_Carousel_Lists::REFRESH_EVENT, $modern );
 	$updated = WP_Carousel_Lists::get( $modern );
-	check( $modern_feed === $calls[5] && 'fresh' === $updated['status'] && 'Updated example' === $updated['items'][0]['title'], 'A normal list lookup after 15 minutes fetches the updated books.' );
+	check( 6 === count( $calls ) && $modern_feed === $calls[5] && 'fresh' === $updated['status'] && 'Updated example' === $updated['items'][0]['title'], 'A scheduled refresh fetches the updated books once.' );
 	check( WP_Carousel_Lists::cached( $modern ) === $updated, 'An automatic refresh stores the updated books and timestamp.' );
+	$id = wp_insert_post( array( 'post_type' => \WP_Carousel::POST_TYPE, 'post_title' => 'Synthetic carousel', 'post_status' => 'publish' ) );
+	check( $id > 0, 'Create a test carousel.' );
+	update_post_meta( $id, \WP_Carousel::META_KEY, array( 'source' => $modern ) );
+	set_transient( $modern_key, $aged, WEEK_IN_SECONDS );
+	WP_Carousel_Lists::get( $modern );
+	update_post_meta( $id, \WP_Carousel::META_KEY, array( 'source' => $ordered ) );
+	check( ! wp_next_scheduled( WP_Carousel_Lists::REFRESH_EVENT, array( $modern ) ), 'Cancel queued work when the source changes.' );
+	do_action( WP_Carousel_Lists::REFRESH_EVENT, $modern );
+	check( false === get_transient( $modern_key ) && 6 === count( $calls ), 'A removed source cannot be refreshed by a late job.' );
+	$revoke = static function ( $result ) use ( $ordered ) {
+		WP_Carousel_Lists::forget( $ordered );
+		return $result;
+	};
+	add_filter( 'pre_http_request', $revoke, PHP_INT_MAX );
+	WP_Carousel_Lists::get( $ordered, true );
+	remove_filter( 'pre_http_request', $revoke, PHP_INT_MAX );
+	check( 'error' === WP_Carousel_Lists::cached( $ordered )['status'], 'A pending response cannot restore removed source data.' );
 } finally {
+	if ( ! empty( $id ) ) {
+		wp_delete_post( $id, true );
+	}
 	remove_filter( 'pre_http_request', $mock, PHP_INT_MAX );
 	foreach ( array( $ordered, $shuffled, $modern ) as $url ) {
 		$key = 'wp_carousel_list_' . hash( 'sha256', $url );

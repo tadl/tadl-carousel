@@ -8,6 +8,7 @@
 defined( 'ABSPATH' ) || exit;
 
 final class WP_Carousel_Lists {
+	public const REFRESH_EVENT = 'wp_carousel_refresh_list';
 	private const ORIGIN          = 'https://lists.tadl.org';
 	private const MAX_ITEMS       = 100;
 	private const ASPEN_HOSTS     = array( 'discover.tadl.org', 'discover.sbbdl.org', 'discover.kalkaskalibrary.org' );
@@ -91,11 +92,84 @@ final class WP_Carousel_Lists {
 			return $cached;
 		}
 
+		if ( ! $force && 'stale' === $cached['status'] ) {
+			if ( ! wp_next_scheduled( self::REFRESH_EVENT, array( $url ) ) ) {
+				wp_schedule_single_event( time(), self::REFRESH_EVENT, array( $url ) );
+			}
+			return $cached;
+		}
+		return self::refresh( $url, $force, false );
+	}
+
+	public static function refresh_scheduled( string $url ): void {
+		if ( '' !== $url && self::normalize_url( $url ) === $url ) {
+			self::refresh( $url, false, true );
+		}
+	}
+
+	public static function forget( string $url ): void {
+		global $wpdb;
+		$url = self::normalize_url( $url );
+		if ( '' !== $url ) {
+			$wpdb->delete( $wpdb->options, array( 'option_name' => self::cache_key( $url ) . '_lock' ) );
+			wp_clear_scheduled_hook( self::REFRESH_EVENT, array( $url ) );
+			delete_transient( self::cache_key( $url ) );
+			delete_transient( self::cache_key( $url ) . '_failure' );
+		}
+	}
+
+	private static function refresh( string $url, bool $force, bool $scheduled ): array {
+		$key = self::cache_key( $url );
+		global $wpdb;
+		$token = self::acquire_refresh_lock( $key . '_lock' );
+		if ( ! $token ) {
+			$cached = self::cached( $url );
+			if ( $force ) {
+				$cached['status'] = 'busy';
+			}
+			return $cached;
+		}
+		try {
+			$cached = self::cached( $url );
+			if ( ! $force && ( 'fresh' === $cached['status'] || ( $scheduled && 'stale' !== $cached['status'] ) ||
+				(float) get_transient( $key . '_failure' ) + MINUTE_IN_SECONDS > microtime( true ) ) ) {
+				return $cached;
+			}
+			return self::fetch_list( $url, $key, $token );
+		} finally {
+			$wpdb->delete( $wpdb->options, array( 'option_name' => $key . '_lock', 'option_value' => $token ) );
+		}
+	}
+
+	/** Claim an expiring lease using the unique option name, independently of the object cache. */
+	private static function acquire_refresh_lock( string $name ): ?string {
+		global $wpdb;
+		$table = $wpdb->options;
+		$token = ( time() + MINUTE_IN_SECONDS ) . ':' . wp_generate_uuid4();
+		$inserted = $wpdb->query(
+			$wpdb->prepare( 'INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, %s)', $table, $name, $token, 'no' )
+		);
+		if ( 1 !== $inserted ) {
+			$old = $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $table, $name ) );
+			if ( ! is_string( $old ) || (int) $old >= time() ||
+				1 !== $wpdb->update( $table, array( 'option_value' => $token ), array( 'option_name' => $name, 'option_value' => $old ) ) ) {
+				return null;
+			}
+		}
+		return $token;
+	}
+
+	private static function fetch_list( string $url, string $key, string $token ): array {
+		global $wpdb;
 		$started = microtime( true );
 		$limit   = 2 * MB_IN_BYTES;
 		$result  = self::fetch( self::endpoint( $url ), 3, $limit + 1 );
 		$body    = 200 === wp_remote_retrieve_response_code( $result ) ? wp_remote_retrieve_body( $result ) : '';
 		$list    = strlen( $body ) <= $limit ? self::parse( $body, self::is_legacy( $url ) ) : null;
+		// A changed source revokes its lease, even when the worker still has the old list in memory.
+		if ( $token !== $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, $key . '_lock' ) ) ) {
+			return self::with_status( false );
+		}
 		if ( null === $list ) {
 			// A failed request cannot replace a good response from another worker.
 			$failure = max( $started, (float) get_transient( $key . '_failure' ) );
@@ -164,7 +238,7 @@ final class WP_Carousel_Lists {
 	}
 
 	private static function with_status( $cached, float $failure = 0.0 ): array {
-		if ( ! is_array( $cached ) ) {
+		if ( ! is_array( $cached ) || ( $cached['fetched_at'] ?? 0 ) + WEEK_IN_SECONDS <= time() ) {
 			return self::EMPTY_LIST + array( 'status' => 'error' );
 		}
 

@@ -14,6 +14,24 @@ final class WP_Carousel {
 	public static function register(): void {
 		add_action( 'init', array( self::class, 'init' ) );
 		add_action( 'init', array( self::class, 'register_legacy_shortcodes' ), 20 );
+		add_action( WP_Carousel_Lists::REFRESH_EVENT, array( WP_Carousel_Lists::class, 'refresh_scheduled' ) );
+		add_action( 'update_post_meta', array( self::class, 'forget_changed_source' ), 10, 4 );
+		add_action( 'delete_post_meta', array( self::class, 'forget_changed_source' ), 10, 3 );
+		add_action( 'transition_post_status', static function ( $new, $old, $post ): void {
+			if ( self::POST_TYPE === $post->post_type && 'publish' === $old && 'publish' !== $new ) {
+				WP_Carousel_Lists::forget( self::settings( $post->ID )['source'] );
+			}
+		}, 10, 3 );
+	}
+
+	public static function forget_changed_source( $meta_id, $post_id, $key, $next = array() ): void {
+		if ( self::META_KEY !== $key || ! $post_id ) {
+			return;
+		}
+		$old = self::settings( $post_id )['source'];
+		if ( $old !== ( $next['source'] ?? '' ) ) {
+			WP_Carousel_Lists::forget( $old );
+		}
 	}
 
 	public static function init(): void {

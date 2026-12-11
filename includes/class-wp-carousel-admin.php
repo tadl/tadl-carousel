@@ -278,6 +278,7 @@ final class WP_Carousel_Admin {
 		}
 		$messages = array(
 			'saved'     => __( 'Carousel saved.', 'wp-carousel' ),
+			'busy'      => __( 'A refresh of this list is already running.', 'wp-carousel' ),
 			'refreshed' => __( 'The list cache was refreshed.', 'wp-carousel' ),
 			'stale'     => __( 'The refresh failed. The carousel is using its last successful list.', 'wp-carousel' ),
 			'error'     => __( 'The list could not be loaded. Check the saved URL and try again.', 'wp-carousel' ),

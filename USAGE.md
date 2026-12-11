@@ -21,6 +21,6 @@ The heading defaults to level 2. To embed a carousel inside a section with a lev
 
 ## Refresh a list
 
-List data is fresh for 15 minutes. After that, WordPress requests an updated list the next time it renders the carousel. A full-page cache can serve saved HTML without rendering the carousel again. If a refresh fails, WordPress can serve the last successful list for up to seven days from the last successful fetch.
+List data is fresh for 15 minutes. After that, the next render schedules a background refresh and displays the previous list. Keep WordPress cron running for background refreshes. WordPress downloads the list during the request if it has no cached copy. A full-page cache can serve saved HTML without rendering the carousel again. If a refresh fails, WordPress can serve the last successful list for up to seven days from the last successful fetch.
 
 The **List cache** section shows the book count and fetch time for the list WordPress currently has cached. The cache can be empty when a list expires or when the site's cache is cleared or replaced. To fetch the list immediately, save the URL and click **Refresh list**. If the website uses page caching, clear the affected page's cache when checking an immediate change.
