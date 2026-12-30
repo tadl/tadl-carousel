@@ -19,7 +19,7 @@ final class WP_Carousel {
 		add_action( 'delete_post_meta', array( self::class, 'forget_changed_source' ), 10, 3 );
 		add_action( 'transition_post_status', static function ( $new, $old, $post ): void {
 			if ( self::POST_TYPE === $post->post_type && 'publish' === $old && 'publish' !== $new ) {
-				WP_Carousel_Lists::forget( self::settings( $post->ID )['source'] );
+				self::release_source( $post->ID );
 			}
 		}, 10, 3 );
 	}
@@ -28,10 +28,35 @@ final class WP_Carousel {
 		if ( self::META_KEY !== $key || ! $post_id ) {
 			return;
 		}
-		$old = self::settings( $post_id )['source'];
-		if ( $old !== ( $next['source'] ?? '' ) ) {
-			WP_Carousel_Lists::forget( $old );
+		self::release_source( $post_id, $next['source'] ?? '' );
+	}
+
+	private static function release_source( int $post_id, string $next = '' ): void {
+		$source = WP_Carousel_Lists::normalize_url( self::settings( $post_id )['source'] );
+		// Key-based shortcodes can live in widgets and templates without a saved carousel.
+		// Leave their shared cache to expire normally.
+		if ( '' === $source || WP_Carousel_Lists::is_legacy( $source ) || $source === WP_Carousel_Lists::normalize_url( $next ) ) {
+			return;
 		}
+
+		// Narrow the candidates by path, then compare normalized URLs to handle feed aliases.
+		$others = get_posts( array(
+			'post_type'              => self::POST_TYPE,
+			'post_status'            => 'publish',
+			'exclude'                => array( $post_id ),
+			'numberposts'            => -1,
+			'orderby'                => 'none',
+			'update_post_term_cache' => false,
+			'meta_key'               => self::META_KEY,
+			'meta_value'             => wp_parse_url( $source, PHP_URL_PATH ),
+			'meta_compare'           => 'LIKE',
+		) );
+		foreach ( $others as $other ) {
+			if ( $source === WP_Carousel_Lists::normalize_url( self::settings( $other->ID )['source'] ) ) {
+				return;
+			}
+		}
+		WP_Carousel_Lists::forget( $source );
 	}
 
 	public static function init(): void {

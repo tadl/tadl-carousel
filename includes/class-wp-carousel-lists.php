@@ -222,7 +222,7 @@ final class WP_Carousel_Lists {
 		}
 	}
 
-	private static function is_legacy( string $url ): bool {
+	public static function is_legacy( string $url ): bool {
 		return 0 === strpos( $url, self::ORIGIN . '/show_list.json?' );
 	}
 

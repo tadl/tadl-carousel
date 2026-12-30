@@ -154,9 +154,23 @@ try {
 	check( WP_Carousel_Lists::cached( $modern ) === $updated, 'An automatic refresh stores the updated books and timestamp.' );
 	$id = wp_insert_post( array( 'post_type' => \WP_Carousel::POST_TYPE, 'post_title' => 'Synthetic carousel', 'post_status' => 'publish' ) );
 	check( $id > 0, 'Create a test carousel.' );
+	$other = wp_insert_post( array( 'post_type' => \WP_Carousel::POST_TYPE, 'post_title' => 'Shared carousel', 'post_status' => 'publish' ) );
+	check( $other > 0, 'Create a second carousel.' );
+	update_post_meta( $other, \WP_Carousel::META_KEY, array( 'source' => $modern . '/feed.json' ) );
 	update_post_meta( $id, \WP_Carousel::META_KEY, array( 'source' => $modern ) );
 	set_transient( $modern_key, $aged, WEEK_IN_SECONDS );
 	WP_Carousel_Lists::get( $modern );
+	update_post_meta( $id, \WP_Carousel::META_KEY, array( 'source' => $ordered ) );
+	check( get_transient( $modern_key ) === $aged && wp_next_scheduled( WP_Carousel_Lists::REFRESH_EVENT, array( $modern ) ), 'Changing one source preserves a shared list and its refresh.' );
+	wp_update_post( array( 'ID' => $id, 'post_status' => 'draft' ) );
+	$legacy = do_shortcode( '[booklist list_key="' . $fixture . '"]' );
+	check( false !== strpos( $legacy, 'Refreshed example' ) && 6 === count( $calls ), 'Legacy shortcodes retain the shared list after a carousel is unpublished.' );
+	update_post_meta( $id, \WP_Carousel::META_KEY, array( 'source' => $modern ) );
+	wp_update_post( array( 'ID' => $id, 'post_status' => 'publish' ) );
+	wp_update_post( array( 'ID' => $other, 'post_status' => 'draft' ) );
+	check( get_transient( $modern_key ) === $aged && wp_next_scheduled( WP_Carousel_Lists::REFRESH_EVENT, array( $modern ) ), 'Unpublishing one carousel leaves the shared list intact.' );
+	delete_post_meta( $other, \WP_Carousel::META_KEY );
+	check( get_transient( $modern_key ) === $aged, 'Deleting settings leaves another carousel’s cache intact.' );
 	update_post_meta( $id, \WP_Carousel::META_KEY, array( 'source' => $ordered ) );
 	check( ! wp_next_scheduled( WP_Carousel_Lists::REFRESH_EVENT, array( $modern ) ), 'Cancel queued work when the source changes.' );
 	do_action( WP_Carousel_Lists::REFRESH_EVENT, $modern );
@@ -170,11 +184,15 @@ try {
 	remove_filter( 'pre_http_request', $revoke, PHP_INT_MAX );
 	check( 'error' === WP_Carousel_Lists::cached( $ordered )['status'], 'A pending response cannot restore removed source data.' );
 } finally {
+	if ( ! empty( $other ) ) {
+		wp_delete_post( $other, true );
+	}
 	if ( ! empty( $id ) ) {
 		wp_delete_post( $id, true );
 	}
 	remove_filter( 'pre_http_request', $mock, PHP_INT_MAX );
 	foreach ( array( $ordered, $shuffled, $modern ) as $url ) {
+		wp_clear_scheduled_hook( WP_Carousel_Lists::REFRESH_EVENT, array( $url ) );
 		$key = 'wp_carousel_list_' . hash( 'sha256', $url );
 		delete_transient( $key );
 		delete_transient( $key . '_failure' );
